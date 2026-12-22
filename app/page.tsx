@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { clinicContent, doctors, treatmentExamples, testimonialExamples } from "./content";
+import { DentalModelViewer } from "./components/dental-model-viewer";
 
 function ArrowMark() {
   return <span aria-hidden="true" className="arrow-mark">↗</span>;
@@ -43,11 +44,7 @@ export default function Home() {
             <span className="hero-location"><span aria-hidden="true">⌖</span> {clinicContent.location}</span>
           </div>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="art-sun" />
-          <div className="art-arch"><div className="art-inner"><span className="art-sparkle">✳</span></div></div>
-          <span className="art-index">01 <i /> 03</span>
-        </div>
+        <DentalModelViewer />
         <a className="scroll-cue" href="#about"><span /> Scroll to explore</a>
       </section>
 

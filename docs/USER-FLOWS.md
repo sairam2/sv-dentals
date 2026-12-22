@@ -40,7 +40,8 @@ Obtain doctor-approved photographs and permission to use them; official clinic n
 | Screen | Proposed route | Feature | Essential actions and states |
 |---|---|---|---|
 | S01 Staff login | /staff/login | F08 | Credentials, validation, invalid login, disabled/pending guidance; recovery mechanism to be designed. |
-| S02 Staff signup | /staff/signup | F09 | Submit account request; pending approval confirmation; no privilege self-selection. |
+| S02 Staff signup | /staff/signup | F08A | Receptionist submits account request; pending approval confirmation; no privilege self-selection. |
+| S02A Doctor account setup | Invitation route to be chosen | F08A | Authorized administrator provisions or invites the doctor; the doctor sets a password without selecting a role or using public signup. |
 | S03 Dashboard | /staff/dashboard | F10 | Search, recent patients/uploads, needs identification, review and failures; upload action only when permitted. |
 | S04 Staff management | /staff/users | F09 | Doctor-only list, approve/reject, permission selector, disable/re-enable and confirmation. |
 | S05 Patient search/results | /staff/patients | F11 | Name, phone, patient ID or optional email; display every match, missing fields, verification status; loading/empty/error. |
