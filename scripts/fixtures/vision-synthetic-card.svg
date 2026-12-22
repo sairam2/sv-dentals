@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="900" viewBox="0 0 1500 900">
+  <rect width="1500" height="900" fill="#f7f2e8" />
+  <rect x="60" y="60" width="1380" height="780" rx="24" fill="#fffdf8" stroke="#234735" stroke-width="8" />
+  <text x="120" y="175" font-family="Arial, sans-serif" font-size="50" font-weight="700" fill="#234735">SYNTHETIC OCR TEST — NOT A REAL PRESCRIPTION</text>
+  <path d="M120 220 H1380" stroke="#d3c8b5" stroke-width="4" />
+  <text x="130" y="345" font-family="Arial, sans-serif" font-size="58" fill="#1d2620">Name: Alex Sample</text>
+  <text x="130" y="455" font-family="Arial, sans-serif" font-size="58" fill="#1d2620">Phone: 00000 00000</text>
+  <text x="130" y="590" font-family="Arial, sans-serif" font-size="58" fill="#1d2620">Date: 01 Jan 2030</text>
+  <text x="130" y="705" font-family="Arial, sans-serif" font-size="58" fill="#1d2620">Sample note: OCR verification only</text>
+</svg>

@@ -14,7 +14,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 to view the responsive public landing page, clinic overview, doctor cards, example treatment cards and contact section. Doctor profiles are available at `/doctors/dr-c-manoj-kumar` and `/doctors/dr-sujana-reddy`. Clinic identity and editable copy live in `app/content.ts`. Treatment cards are development examples and are not a confirmed clinic service list. Telephone, street address, opening hours and directions are omitted until verified details are supplied.
+Open http://localhost:3000 to view the responsive development preview, clinic overview and doctor cards. Doctor profiles are available at `/doctors/dr-c-manoj-kumar` and `/doctors/dr-sujana-reddy`. Clinic identity and editable copy live in `app/content.ts`. The development preview also shows example treatments, contact details and profile guidance for layout review. The user identifies the testimonials in `app/content.ts` as excerpts from the clinic's Google Reviews page. Review wording and display before publication.
+
+The public pages include skip links and a branded not-found screen. No staff or patient workflows are exposed from the public site.
 
 ## Available checks
 

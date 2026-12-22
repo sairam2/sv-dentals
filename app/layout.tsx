@@ -3,8 +3,19 @@ import { clinicContent } from "./content";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: clinicContent.name,
+  title: {
+    default: clinicContent.name,
+    template: `%s | ${clinicContent.name}`,
+  },
   description: `${clinicContent.name} in ${clinicContent.location}.`,
+  applicationName: clinicContent.name,
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: clinicContent.name,
+    title: clinicContent.name,
+    description: `${clinicContent.name} in ${clinicContent.location}.`,
+  },
 };
 
 export const viewport: Viewport = {

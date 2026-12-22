@@ -4,6 +4,11 @@ const clinicName = "Sri Venkateswara Multispeciality Dental Clinic & Implant Cen
 export const clinicContent = {
   name: clinicName,
   location: "Triplicane, Chennai, Tamil Nadu",
+  streetAddress: "New 05 / Old No. 2, Nalla Thambi Street, Triplicane, Chennai, Tamil Nadu 600005",
+  phone: "094459 69306",
+  phoneHref: "+919445969306",
+  hours: "Every day, 10 AM–9 PM",
+  directionsHref: "https://www.google.com/maps/search/?api=1&query=New%2005%20Old%20No%202%20Nalla%20Thambi%20Street%20Triplicane%20Chennai%20600005",
   heroEyebrow: clinicName,
   heroTitle: "Dental care in Triplicane, Chennai",
   heroDescription: `Welcome to ${clinicName}, located in Triplicane, Chennai.`,
@@ -17,7 +22,7 @@ export const clinicContent = {
   treatmentsEyebrow: "Care and services",
   treatmentsTitle: "Treatments",
   treatmentsDescription:
-    "The examples below are for design preview only and need clinic confirmation.",
+    "Services listed on the clinic’s exterior treatment board.",
   contactTitle: "Contact the clinic",
   contactDescription: `Visit ${clinicName} in Triplicane, Chennai, Tamil Nadu.`,
   footerNote: `${clinicName} · Triplicane, Chennai`,
@@ -28,26 +33,17 @@ export const doctors = [
   { name: "Dr. Sujana Reddy", slug: "dr-sujana-reddy" },
 ] as const;
 
-/** Illustrative preview copy only; these items do not confirm clinic services. */
-export const treatmentExamples = [
-  {
-    name: "Routine dental check-up",
-    category: "Preventive care",
-    description: "A sample service card for the portfolio layout preview.",
-  },
-  {
-    name: "Teeth cleaning",
-    category: "Oral hygiene",
-    description: "Example copy only; confirm the clinic’s services before publishing.",
-  },
-  {
-    name: "Tooth restoration",
-    category: "Restorative care",
-    description: "A sample treatment entry to demonstrate the responsive card design.",
-  },
-  {
-    name: "Dental implant consultation",
-    category: "Consultation",
-    description: "Illustrative content only; this is not a verified service listing.",
-  },
+/** Names transcribed from the user-supplied clinic treatment board. */
+const treatmentNames = ["Cleft lip", "Pediatric dentistry", "Braces", "Bleaching", "Dentures", "Extraction", "Root canal treatment", "Skin laceration suturing", "Implants", "Laser cement", "Fractures", "Crowns"] as const;
+const treatmentSlugs = ["cleft-lip", "pediatric-dentistry", "braces", "bleaching", "dentures", "extraction", "root-canal-treatment", "skin-laceration-suturing", "implants", "laser-cement", "fractures", "crowns"] as const;
+export const treatmentExamples = treatmentNames.map((name, index) => ({ name, category: "Clinic board listing", description: "Listed on the clinic’s exterior treatment board.", image: `/assets/${treatmentSlugs[index]}.jpg` }));
+
+/** User-confirmed excerpts from the clinic's Google Reviews page. */
+export const testimonialExamples = [
+  { quote: "Dr. Manoj Kumar is a highly experienced doctor. He handled my treatment smoothly and made me feel comfortable throughout the procedure. I truly appreciate his care and professionalism.", name: "Sai Ram", image: "/assets/testimonial-male.jpg", gender: "male" },
+  { quote: "Sunday visit no power issue, very systematic, staff guided us well. Trustworthy place.", name: "Vaishali Kapoor", image: "/assets/testimonial-female.jpg", gender: "female" },
+  { quote: "I had a wonderful experience with my dental treatment. The doctor was patient, explained everything clearly and carried out the treatment smoothly with great care.", name: "Yazhini Venkataraman", image: "/assets/testimonial-female.jpg", gender: "female" },
+  { quote: "Friendly and professional doctor. I had a great experience and would highly recommend this dental clinic!", name: "Karthik Subramanian", image: "/assets/testimonial-male.jpg", gender: "male" },
+  { quote: "Exceptional care and a very clean clinic. The staff made me feel comfortable throughout the treatment.", name: "Divya Narayanan", image: "/assets/testimonial-female.jpg", gender: "female" },
+  { quote: "Great service and painless procedure. Truly one of the best dental experiences I’ve had.", name: "Arvind Krishnamurthy", image: "/assets/testimonial-male.jpg", gender: "male" },
 ] as const;

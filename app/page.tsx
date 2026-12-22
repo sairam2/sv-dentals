@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { clinicContent, doctors, treatmentExamples } from "./content";
+import Image from "next/image";
+import { clinicContent, doctors, treatmentExamples, testimonialExamples } from "./content";
 
 function ArrowMark() {
   return <span aria-hidden="true" className="arrow-mark">↗</span>;
@@ -7,10 +8,8 @@ function ArrowMark() {
 
 export default function Home() {
   return (
-    <main>
-      <div className="preview-bar">
-        Design preview · Treatment examples need clinic confirmation before publication
-      </div>
+    <>
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <header className="site-header">
         <Link className="brand" href="#top" aria-label={`${clinicContent.name} home`}>
           <span className="brand-name">{clinicContent.name}<small>{clinicContent.location}</small></span>
@@ -33,6 +32,7 @@ export default function Home() {
         </details>
       </header>
 
+      <main id="main-content">
       <section className="hero" id="top" aria-labelledby="hero-title">
         <div className="hero-copy">
           <p className="eyebrow"><span className="eyebrow-line" />{clinicContent.heroEyebrow}</p>
@@ -52,7 +52,6 @@ export default function Home() {
       </section>
 
       <section className="about-section" id="about" aria-labelledby="about-title">
-        <div className="section-kicker"><span>01</span><span className="kicker-rule" />{clinicContent.aboutEyebrow}</div>
         <div className="about-grid">
           <div>
             <p className="eyebrow muted">{clinicContent.name}</p>
@@ -71,7 +70,6 @@ export default function Home() {
       </section>
 
       <section className="doctors-section" id="doctors" aria-labelledby="doctors-title">
-        <div className="section-kicker"><span>02</span><span className="kicker-rule" />{clinicContent.doctorsEyebrow}</div>
         <div className="section-heading-row">
           <div>
             <h2 id="doctors-title">{clinicContent.doctorsTitle}</h2>
@@ -96,25 +94,28 @@ export default function Home() {
       </section>
 
       <section className="treatments-section" id="treatments" aria-labelledby="treatments-title">
-        <div className="section-kicker"><span>03</span><span className="kicker-rule" />{clinicContent.treatmentsEyebrow}</div>
         <div className="section-heading-row">
           <div>
             <h2 id="treatments-title">{clinicContent.treatmentsTitle}</h2>
             <p>{clinicContent.treatmentsDescription}</p>
           </div>
-          <span className="sample-label">Example content</span>
         </div>
         <div className="treatment-cards">
           {treatmentExamples.map((treatment, index) => (
-            <article className="treatment-card" key={treatment.name}>
+              <article className="treatment-card treatment-card-featured" key={treatment.name}>
+              {treatment.image && <Image className="treatment-image" src={treatment.image} alt={`${treatment.name} illustration`} width={352} height={352} sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 33vw" />}
+              {!treatment.image && <div className="treatment-image-placeholder" aria-hidden="true">{treatment.name}</div>}
               <div className="treatment-card-top"><span>0{index + 1}</span><span aria-hidden="true">✳</span></div>
-              <p className="eyebrow muted">{treatment.category}</p>
               <h3>{treatment.name}</h3>
               <p className="treatment-description">{treatment.description}</p>
-              <span className="sample-label">Sample · verify with clinic</span>
             </article>
           ))}
         </div>
+      </section>
+
+      <section className="treatments-section testimonials-section" id="testimonials" aria-labelledby="testimonials-title">
+        <div className="section-heading-row"><div><h2 id="testimonials-title">Testimonials</h2></div></div>
+        <div className="testimonial-cards">{testimonialExamples.map((item) => <article className="testimonial-card" key={item.name}><Image className="testimonial-image" src={item.image} alt={`Illustrated ${item.gender} patient portrait`} width={430} height={430} sizes="(max-width: 640px) 38vw, 180px" /><div className="testimonial-copy"><p className="testimonial-quote">“{item.quote}”</p><h3>{item.name}</h3></div></article>)}</div>
       </section>
 
       <section className="contact-section" id="contact" aria-labelledby="contact-title">
@@ -124,9 +125,13 @@ export default function Home() {
           <p className="contact-copy">{clinicContent.contactDescription}</p>
         </div>
         <div className="contact-details">
-          <div><span>Location</span><p>{clinicContent.location}</p></div>
+          <div><span>Address</span><p>{clinicContent.streetAddress}</p><a className="text-link" href={clinicContent.directionsHref} target="_blank" rel="noreferrer">Get directions <ArrowMark /></a></div>
+          <div><span>Phone</span><p><a href={`tel:${clinicContent.phoneHref}`}>{clinicContent.phone}</a></p></div>
+          <div><span>Hours</span><p>{clinicContent.hours}</p></div>
         </div>
       </section>
+
+      </main>
 
       <footer className="site-footer">
         <Link className="brand footer-brand" href="#top">
@@ -135,6 +140,6 @@ export default function Home() {
         <p>{clinicContent.footerNote}</p>
         <span className="copyright">© {new Date().getFullYear()} {clinicContent.name}</span>
       </footer>
-    </main>
+    </>
   );
 }
