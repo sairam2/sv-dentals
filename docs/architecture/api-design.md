@@ -66,6 +66,19 @@ The exact credential routes depend on the authentication provider selected durin
 
 ## 4. Proposed V1 upload and OCR endpoints (POC uses the synchronous mode)
 
+### F12 implementation update · 24 December 2026
+
+The approved private upload flow uses direct, signed, write-once requests for the original images. This updates the one-image multipart proposal below for F12. Processing starts in F13. See [R2 setup](../cloudflare-r2.md).
+
+Both upload POST routes count the actual JSON request bytes before parsing. The limit is 4,096 bytes, including whitespace and UTF-8 encoding. Oversize requests return 413 even without Content-Length. The image bytes go directly to R2.
+
+Each staff account can start 20 new submissions per rolling 10 minutes across sessions. A multi-page submission consumes one slot. The server reserves capacity before creating a transfer or signing a URL. A new key at capacity receives 429 with Retry-After in seconds. Keep the draft open and reuse its key. Existing transfers, page confirmations and receipt replays remain available. A different manifest under an existing key still returns 409.
+
+1. Authorized staff POST JSON to `/api/v1/uploads` with the configured staff origin, one random UUID in `Idempotency-Key` and an ordered `pages` array. Each entry has MIME `type`, byte `size` and lowercase hexadecimal `sha256`. Use 1–5 JPEG, PNG or WebP still images of at most 10,000,000 bytes each. The reservation is scoped to the authenticated uploader. Reuse the same key and manifest on retry. Changing the manifest under the same key returns 409.
+2. While pending, responses include `uploadId`, `storageStatus`, zero-based `saved` indexes, the next `page` and a temporary `url`. Send that page to R2 with PUT, the original content type, the exact signed length and `If-None-Match: *`. Never log or retain the URL. A 412 can indicate an earlier write. Confirm the existing bytes before proceeding.
+3. POST `{"page":0}` with the same key to `/api/v1/uploads/{uploadId}` for each selected page index. The server checks the uploader, stored length, type, SHA-256, image format and decoded contents, with a 64 megapixel safety limit. An invalid image returns 422. Only a fully confirmed set creates the snapshot. The first publication returns 201 and retries return the existing receipt with 200.
+4. GET `/api/v1/uploads/{uploadId}` checks status after uncertain delivery. Only the uploader with current upload rights sees a pending transfer. GET `/api/v1/uploads` returns 20 completed storage receipts per page for active readers, newest first, with an optional `cursor`. Neither endpoint returns private storage keys or image bytes.
+
 ### `POST /api/v1/uploads`
 
 **Purpose:** Create one upload resource and store its immutable original in private R2. In the approved low-volume POC, the endpoint then runs OCR synchronously before returning. For production V1, the same resource/status contract must support durable asynchronous processing after the upload request returns; the mechanism is not selected yet.

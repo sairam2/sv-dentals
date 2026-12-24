@@ -73,7 +73,13 @@ Proposed fields: card ID, patient ID, optional clinic-safe label/reference, crea
 
 ### `uploadSnapshots`
 
-One submitted image snapshot. This record is created even when OCR later fails and has no patient association.
+F12 uses the existing `staffLimits` collection for one upload window per actor. Before creating a transfer, an atomic MongoDB update drops expired entries and admits at most 20 distinct request-key digests in a rolling ten minutes. Concurrent starts with the same key share one slot. Existing transfer lookups bypass admission. A failed insert after admission can hold a slot until expiry, but the same key can retry without an additional charge. The expiry index removes idle windows. Rejections do not extend them.
+
+F12 implementation update, 24 December 2026. Each confirmed submission is one immutable snapshot with an ordered `pages` array. Each page contains a private object key, MIME type, byte size and SHA-256. The snapshot stores the bucket, reference, page count, actor, displayed uploader name, server time, independent storage and processing states, and an embedded creation event. The role and time checks are made by the server. Only validated submissions enter this collection.
+
+The separate `uploadTransfers` collection reserves a unique actor and request-key digest, upload reference, ordered manifest, private object keys and confirmed page indexes. The transfer and its final snapshot share a MongoDB ID. Conditional writes prevent original replacement, and an insert-only upsert prevents duplicate publication. Partial transfers never appear in the completed list. Retention and reconciliation for pending objects remain open before live use.
+
+One submitted snapshot is retained even when OCR later fails and there is no patient association.
 
 Proposed fields:
 

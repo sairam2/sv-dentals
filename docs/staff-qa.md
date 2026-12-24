@@ -24,6 +24,18 @@ Repeat the command with the same email in uppercase, then try an active doctor a
 
 Account help is manual. No password reset service is configured.
 
+## F12 · Prescription capture and upload
+
+Use synthetic images only. Follow [private R2 setup](cloudflare-r2.md) for the live integration check. The isolated staff test uses a temporary MongoDB and a loopback object store with dummy credentials. It checks the API and signed header requirements without validating Cloudflare credentials or browser CORS.
+
+1. At 390 and 1440 px, check /staff/uploads and /staff/uploads/new. Doctors, Scan and Admin-level edit receptionists can capture. View only can see the queue without capture or retry and is denied on direct navigation to capture. Signed-out and revoked sessions must lose access.
+2. Test a real phone camera with a synthetic sheet over HTTPS. Check saved image selection when camera permission is denied. On desktop drag images in. Exercise JPEG, PNG and WebP, up to five pages of 10,000,000 bytes each. Reject an empty, unreadable or oversized file, PDF and a sixth page. Previous valid pages should remain. Use still images up to 64 megapixels.
+3. Select thumbnails, enlarge and close, retake or replace a page, remove one, check the new count and cancel with Keep editing or Discard. Removing the last page returns to capture. No upload should occur before explicit submission.
+4. Submit two pages. Check that editing and duplicate submission are unavailable. Interrupt the second transfer. Retry in the same tab and verify only the remaining page needs delivery. Simulate a lost confirmation and verify one upload reference, one snapshot, ordered pages and one creation event with actor and timestamp.
+5. Confirm queue order, receipt fields and IST time. Check the reference appears once on the dashboard. Do not expect OCR results. Test more than 20 synthetic uploads for Previous and Next. The queue and receipt must omit filenames, object keys, credentials and signed URLs.
+6. Confirm a direct anonymous read of a synthetic original is denied. Check session expiry, retry after a temporary outage, offline before submission, and lack of access to another account's unfinished transfer. Never include signed URLs, credentials or real patient content in QA evidence.
+7. Use the isolated staff integration test for rate and body limits. Check that valid 4,096-byte JSON is accepted and larger requests return 413 with or without Content-Length. Only the first 20 distinct reservations per account within ten minutes should succeed. Check 429 and Retry-After for new keys, successful retries and confirmations at capacity, and independent limits for other users. Avoid generating bulk reservations in the connected bucket.
+
 ## F11 · Patient search and details
 
 Use an isolated synthetic database with test staff accounts. Import [f11-patients.json](../scripts/fixtures/f11-patients.json) once into its empty `patients` collection as a JSON array. The automated staff test imports the same fixtures into its own temporary database. The app never seeds patient data on startup.
@@ -45,7 +57,7 @@ Use synthetic data only. Compare the six F10 Stitch screens at 390 and 1440 px.
 1. Visit /staff/dashboard signed out. Verify sign-in is required and successful login lands on the dashboard. Open Account, check the name and role, then sign out. Confirm that reloading the dashboard requires sign-in.
 2. Check the desktop sidebar and mobile bottom navigation with a keyboard. Ensure navigation leaves the last row visible, focus is visible and no horizontal scrolling is needed.
 3. Compare the doctor's pending count with Staff access. Check that view-only, scan and admin-level receptionists cannot see that count or link and cannot open /staff/users directly.
-4. Confirm search opens Patients with the entered query. Capture is hidden for view-only accounts and disabled for upload-capable accounts until F12.
+4. Confirm search opens Patients with the entered query. Capture is hidden for view-only accounts and opens /staff/uploads/new for upload-capable accounts.
 5. Check Needs identification, Pending review, Processing and Failed against synthetic uploads. Each filter changes only Work queue. Check Clear filter, empty results and recent lists limited to five. Verify no raw OCR, storage keys or patient contact details are shown.
 6. Check loading under throttling, empty lists on an empty database and Retry after restoring a simulated database outage in an isolated environment. Change a receptionist's permissions in another session and confirm the old dashboard session loses access on refresh.
 7. Tab to Account in the navigation and press Enter. The account menu should open with focus on its summary. Press Tab to reach Sign out.

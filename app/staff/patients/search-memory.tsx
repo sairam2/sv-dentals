@@ -36,8 +36,7 @@ export function DashboardLookup({actor,capture}:{actor:string;capture:boolean}) 
       <label>Find a patient<span><Icon name="search"/><input name="query" maxLength={254} type="search"
         placeholder="Name, phone, patient ID or email"/></span></label>
       <button type="submit"><Icon name="search"/>Search</button>
-      {capture && <><button type="button" disabled><Icon name="camera"/>Capture or upload prescription</button>
-        <p>Prescription capture is temporarily unavailable.</p></>}
+      {capture && <button type="button" onClick={()=>router.push("/staff/uploads/new")}><Icon name="camera"/>Capture or upload prescription</button>}
     </form>
   </section>;
 }

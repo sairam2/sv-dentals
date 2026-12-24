@@ -14,19 +14,20 @@ function SignOut(){
 }
 
 
-export default function Workspace({user,requests,patients=false,title,description,children}:{
+export default function Workspace({user,requests,patients=false,uploads=false,title,description,children}:{
   user:NonNullable<Awaited<ReturnType<typeof session>>>;
-  requests?:number|null; patients?:boolean; title:string; description:string; children:React.ReactNode;
+  requests?:number|null; patients?:boolean; uploads?:boolean; title:React.ReactNode; description:React.ReactNode; children:React.ReactNode;
 }) {
   const doctor=can(user,"manageStaff");
   const role = doctor ? "Doctor" : validLevel(user.permission) ? levels[user.permission] : "Receptionist";
 
-  return <Guard id={user.id}><div className="dashboard">
+  return <Guard id={user.id} draftExpiry={uploads?user.expiresAt:undefined}><div className="dashboard">
     <aside>
       <div className="clinic-brand"><Icon name="clinic"/><strong>{clinicContent.name}<small>Triplicane, Chennai</small></strong></div>
       <nav aria-label="Staff navigation">
-        <Link href={home} aria-current={patients?undefined:"page"}><Icon name="dashboard"/>Dashboard</Link>
+        <Link href={home} prefetch={false} aria-current={patients||uploads?undefined:"page"}><Icon name="dashboard"/>Dashboard</Link>
         <Link href="/staff/patients" prefetch={false} aria-current={patients?"page":undefined}><Icon name="search"/>Patients</Link>
+        <Link href="/staff/uploads" prefetch={false} aria-current={uploads?"page":undefined}><Icon name="upload"/>Uploads</Link>
         {doctor && <Link href="/staff/users" prefetch={false}><Icon name="staff"/>Staff access
           {requests!=null && <b aria-label={requests+" pending requests"}>{requests}</b>}</Link>}
         <AccountLink/>

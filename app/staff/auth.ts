@@ -56,7 +56,8 @@ export async function session(logout=false) {
   if (!record) return null;
   const user = await db.collection("users").findOne({_id:record.userId,revision:record.revision,status:"active",role:{$in:["doctor","receptionist"]}});
   if (!user || !can({role:user.role,status:user.status,permission:user.permission},"read")) return null;
-  return {id:user._id.toString(),name:user.name,role:user.role,status:"active",permission:user.permission};
+  return {id:user._id.toString(),name:user.name,role:user.role,status:"active",permission:user.permission,
+    expiresAt:Math.min(record.expiresAt.getTime(),verified.payload.exp!*1000)};
 }
 
 export async function signOut() {

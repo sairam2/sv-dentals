@@ -1,5 +1,6 @@
 // Run after npm run build. Set F09_MONGOD to a local mongod executable.
 import test from "node:test";
+import {fakeStorage,checkUploads} from "./upload-checks.mjs";
 import fixtures from "./fixtures/f11-patients.json" with {type:"json"};
 import { indexMissingPatients, patientPage, patientSearchIndex } from "../app/staff/patient-search.mjs";
 import assert from "node:assert/strict";
@@ -52,8 +53,9 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   await client.connect();
   assert.equal(dbServer.exitCode,null);
   const db=client.db(new URL(uri).pathname.slice(1));
-  const server=launch(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","43872"],
-    {...process.env,MONGODB_URI:uri,STAFF_ORIGIN:origin,STAFF_SESSION_SECRET:secret});
+  const storage=await fakeStorage(t);
+  const server=launch(process.execPath,["--import","./scripts/fixtures/r2-test-transport.mjs","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","43872"],
+    {...process.env,...storage,MONGODB_URI:uri,STAFF_ORIGIN:origin,STAFF_SESSION_SECRET:secret});
   const users=db.collection("users");
   async function add(name,role,status="active"){
     return (await users.insertOne({name,role,status,revision:0,createdAt:new Date(),hash:"hidden",email:name+"@example.invalid"})).insertedId;
@@ -179,6 +181,9 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   assert.equal(row.changedBy,"two");
   assert.equal(row.permission,"view");
   assert.equal((await users.findOne({_id:target})).accessHistory.length,6);
+  await t.test("private multi-page uploads, retries, validation and role checks",async()=>{
+    await checkUploads({db,origin,get,a,b,otherSession:await login(first),view:await login(target,6),revoked:fresh,port:storage.F12_TEST_PORT});
+  });
   await t.test("patient search, shared numbers, detail privacy and revoked access",async()=>{
     const view=await login(target,6);
     const url=patientApi+"/PT-1042";

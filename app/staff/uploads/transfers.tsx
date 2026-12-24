@@ -1,0 +1,59 @@
+"use client";
+import {createContext,useContext,useEffect,useState,useRef} from "react";
+import {usePathname} from "next/navigation";
+import {transfer,UploadError,type Progress} from "./transfer";
+import {pageLabel,type Receipt} from "./shared";
+
+type Job=Progress & {actor:string;files:File[];key:string;error?:string;replacePage?:boolean;receipt?:Receipt};
+type Draft={actor:string;files:File[];index:number};
+type Controller={
+  job:Job|null;
+  draft:Draft|null;
+  edit:(draft:Draft|null)=>void;
+  start:(actor:string,files:File[],key?:string)=>void;
+  clear:()=>void;
+};
+const Context=createContext<Controller|null>(null);
+export function useTransfers(){return useContext(Context)!;}
+
+export function Transfers({children}:{children:React.ReactNode}){
+  const [job,setJob]=useState<Job|null>(null);
+  const [draft,edit]=useState<Draft|null>(null);
+  const active=useRef<AbortController|null>(null);
+  useEffect(()=>()=>active.current?.abort(),[]);
+  useEffect(()=>{
+    if(!draft && (!job || job.receipt)) return;
+    function warn(event:BeforeUnloadEvent){event.preventDefault();}
+    window.addEventListener("beforeunload",warn);
+    return ()=>window.removeEventListener("beforeunload",warn);
+  },[job,draft]);
+  async function start(actor:string,files:File[],key?:string){
+    if(active.current) return;
+    const controller=new AbortController();
+    active.current=controller;
+    const token=key??crypto.randomUUID();
+    const base={actor,files,key:token};
+    edit(null);
+    setJob({...base,saved:[],step:key?"Checking upload status":"Preparing pages"});
+    try {
+      const receipt=await transfer(files,token,controller.signal,state=>setJob({...base,...state}));
+      setJob({...base,files:[],saved:[],step:"Uploaded",receipt,uploadId:receipt.uploadId});
+    } catch(error){
+      if(!controller.signal.aborted) setJob(current=>current && {...current,step:"Upload interrupted",
+        replacePage:error instanceof UploadError && error.replacePage,
+        error:error instanceof UploadError?error.message:"Check your connection and retry. Confirmed pages will not be duplicated."});
+    } finally {active.current=null;}
+  }
+  return <Context.Provider value={{job,draft,edit,start,clear:()=>{if(!active.current)setJob(null);}}}>{children}</Context.Provider>;
+}
+
+export function UploadHeading({description=false}:{description?:boolean}){
+  const {job,draft}=useTransfers();
+  const path=usePathname();
+  if(path==="/staff/uploads") return description?"Newest prescription uploads and active transfers":"Upload queue";
+  if(job?.receipt) return description?"Processing happens separately after upload.":"Prescription uploaded";
+  if(job?.error) return description?"Your confirmed pages are safe.":"Upload interrupted";
+  if(job) return description?"Keep this screen open until the upload is confirmed.":"Uploading "+pageLabel(job.files.length);
+  if(draft) return description?"Check clarity and corners before uploading this prescription card.":"Review pages";
+  return description?"Keep all four corners in view and avoid glare.":"Capture prescription";
+}

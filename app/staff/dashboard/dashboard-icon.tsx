@@ -1,4 +1,5 @@
 const paths = {
+  upload:"M12 16V3 M7 8l5-5 5 5 M4 14v6h16v-6",
   dashboard:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   staff:"M14 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a4 4 0 0 1 0 7 M17 15q5 0 5 6",
   account:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M15 9a3 3 0 1 1-6 0 3 3 0 1 1 6 0 M5 19q7-9 14 0",

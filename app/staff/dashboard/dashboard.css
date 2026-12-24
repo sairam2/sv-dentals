@@ -68,7 +68,7 @@
   .staff .dashboard aside {padding:16px 18px;border:0;border-bottom:1px solid var(--line)}
   .dashboard aside form,.dashboard .clinic-brand small {display:none}
   .dashboard aside nav {display:flex;position:fixed;inset:auto 0 0;z-index:4;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:white;border-top:1px solid var(--line)}
-  .staff .dashboard aside a {position:relative;flex:1;flex-direction:column;gap:4px;padding:8px 2px;font-size:.77rem}
+  .staff .dashboard aside a {position:relative;flex:1;min-width:0;text-align:center;justify-content:flex-start;flex-direction:column;gap:4px;padding:8px 1px;font-size:clamp(.65rem,2.9vw,.77rem);line-height:1.2}
   .dashboard aside b {position:absolute;top:2px;left:58%}
   .dashboard-body {padding:14px;gap:14px}
   .dash-heading {padding-bottom:12px}
