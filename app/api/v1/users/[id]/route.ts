@@ -1,7 +1,7 @@
 import { ObjectId } from "mongodb";
 import { session } from "@/app/staff/auth";
 import { can, decisions, type Decision, validLevel } from "@/app/staff/access";
-import { database } from "@/app/staff/store.mjs";
+import { database, invalidateTotals } from "@/app/staff/store.mjs";
 
 export async function PATCH(request:Request, {params}:{params:Promise<{id:string}>}) {
   const reply = (status:number) => new Response(null,{status,headers:{"Cache-Control":"no-store"}});
@@ -23,7 +23,8 @@ export async function PATCH(request:Request, {params}:{params:Promise<{id:string
     if (status === "active" && !validLevel(permission)) return reply(400);
     if (action === "approve" && input.confirmed !== true) return reply(400);
 
-    const users = (await database()).collection("users");
+    const db = await database();
+    const users = db.collection("users");
     const filter = {_id:new ObjectId(id),role:"receptionist",status:from,revision:input.revision};
     const current = await users.findOne(filter,{projection:{permission:1}});
     if (!current) return reply(409);
@@ -40,6 +41,7 @@ export async function PATCH(request:Request, {params}:{params:Promise<{id:string
       $inc:{revision:1},
       $push:{accessHistory:event}
     });
+    if (result.modifiedCount) await invalidateTotals(db,"staff");
     return reply(result.modifiedCount ? 204 : 409);
   } catch { return reply(503); }
 }

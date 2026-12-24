@@ -1,0 +1,76 @@
+.staff:has(.dashboard)>header {display:none}
+.staff:has(.dashboard)>main {padding:0;display:block}
+.dashboard {min-height:100svh;display:grid;grid-template-columns:256px minmax(0,1fr);font-size:.92rem}
+.staff .dashboard aside {display:flex;flex-direction:column;align-items:stretch;gap:26px;border:0;border-right:1px solid #d8e2dc;border-radius:0;background:#f2f4f1;padding:26px 18px}
+.dashboard svg {flex:none}
+.dashboard .clinic-brand {display:flex;gap:12px;color:var(--green);align-items:flex-start}
+.dashboard .clinic-brand svg {background:var(--green);color:white;width:40px;height:40px;padding:8px;border-radius:12px}
+.dashboard .clinic-brand strong {margin:0;font:600 1rem/1.4 var(--serif)}
+.dashboard small {display:block;margin-top:4px;font:400 .8rem/1.5 var(--sans);letter-spacing:0;text-transform:none}
+.dashboard aside nav {display:grid;gap:5px}
+.staff .dashboard aside a {display:flex;gap:10px;padding:12px;border-radius:12px}
+.dashboard aside [aria-current] {background:#cce5db}
+.dashboard aside b {background:var(--green);color:white;border-radius:20px;padding:0 7px;margin-left:auto}
+.dashboard :is(button,summary) {display:flex;align-items:center;gap:10px;min-height:46px;justify-content:center}
+.dashboard aside form {margin-top:auto;position:sticky;bottom:24px}
+.dashboard form button {background:white;border:1px solid #c6d6ce;color:var(--green)}
+.staff .dashboard form button:hover {background:#e5f2ec}
+.dashboard-body {width:min(100%,1220px);margin:0 auto;padding:26px clamp(22px,3vw,46px) 40px;display:flex;flex-direction:column;gap:24px;min-width:0}
+.dash-heading,.dashboard li {display:flex;align-items:center;justify-content:space-between;gap:16px}
+.dash-heading {border-bottom:1px solid var(--line);padding-bottom:22px}
+.dashboard h1,.dashboard h2 {font:600 26px/1.3 var(--serif);margin:0;color:#191c1b}
+.dashboard h2 {font-size:21px}
+.dashboard p {margin:6px 0 0;line-height:1.55}
+.dashboard details {position:relative;scroll-margin-top:12px}
+.dashboard details form {position:absolute;z-index:2;right:0;background:white;padding:12px;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #00413412;min-width:170px;margin:4px 0}
+.staff .dashboard section {width:100%;padding:24px;min-width:0;border-radius:16px;box-shadow:0 2px 8px #00413404}
+.dashboard .lookup {display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px 20px}
+.dashboard .lookup label {flex:1 1 280px;min-width:0}
+.dashboard .lookup span {display:block;position:relative}
+.dashboard .lookup svg {color:#4c635b}
+.dashboard .lookup label svg {position:absolute;left:14px;top:15px}
+.staff .dashboard input[type=search] {background:#f8faf7;padding-left:44px;min-height:52px;font-weight:400}
+.dashboard .lookup button {width:auto;min-height:52px;opacity:1;background:#536f65;font-size:.9rem}
+.dashboard .lookup button svg {color:white}
+.dashboard .lookup p {width:100%;margin:0;font-size:.84rem}
+.dashboard .queue-filters {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 6px}
+.dashboard .queue-filters a {padding:8px 14px;border:1px solid #bdcdc5;border-radius:24px;font-size:.84rem}
+.dashboard .queue-filters [aria-current] {background:var(--green);color:white}
+.dashboard .queue-filters b {font-variant-numeric:tabular-nums}
+.dashboard .clear {width:fit-content}
+.dashboard .recent {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.dashboard ul {list-style:none;padding:0;margin:14px 0 0}
+.dashboard li {padding:15px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.dashboard li:last-child {padding-bottom:0}
+.dashboard .status-group {display:flex;flex-wrap:wrap;gap:6px;justify-content:end}
+.status-group span {padding:5px 10px;border-radius:18px;font-size:.77rem;font-weight:600;background:#e3eef8;color:#254d6e}
+.status-group span::first-letter {text-transform:uppercase}
+.status-group .identify {color:#724513;background:#fff0ce}
+.status-group .failed {color:#95261c;background:#ffdfdb}
+.status-group .review {color:#614381;background:#f0e6ff}
+.status-group .verified {color:#004134;background:#cce5db}
+.dashboard .empty {padding:26px 0 14px;text-align:center}
+@media(max-width:1120px){
+  .dashboard {grid-template-columns:218px minmax(0,1fr)}
+  .dashboard .recent {grid-template-columns:1fr}
+  .dashboard .lookup button {flex-grow:1}
+}
+@media(max-width:840px){
+  .dashboard {display:block;padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  .staff .dashboard aside {padding:16px 18px;border:0;border-bottom:1px solid var(--line)}
+  .dashboard aside form,.dashboard .clinic-brand small {display:none}
+  .dashboard aside nav {display:flex;position:fixed;inset:auto 0 0;z-index:4;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:white;border-top:1px solid var(--line)}
+  .staff .dashboard aside a {position:relative;flex:1;flex-direction:column;gap:4px;padding:8px 2px;font-size:.77rem}
+  .dashboard aside b {position:absolute;top:2px;left:58%}
+  .dashboard-body {padding:14px;gap:14px}
+  .dash-heading {padding-bottom:12px}
+  .dash-heading h1 {font-size:22px}
+  .dash-heading p {display:none}
+  .dashboard summary {font-size:.8rem;gap:6px}
+  .staff .dashboard section {padding:16px}
+  .dashboard .recent {gap:14px}
+  .dashboard li {align-items:flex-start;flex-wrap:wrap;gap:8px}
+  .dashboard .status-group {justify-content:start}
+  .dashboard .queue-filters {gap:6px}
+  .dashboard .queue-filters a {padding:8px 10px;font-size:.8rem}
+}

@@ -24,6 +24,19 @@ Repeat the command with the same email in uppercase, then try an active doctor a
 
 Account help is manual. No password reset service is configured.
 
+## F10 · Dashboard preview
+
+Use synthetic data only. Compare the six F10 Stitch screens at 390 and 1440 px.
+
+1. Visit /staff/dashboard signed out. Verify sign-in is required and successful login lands on the dashboard. Open Account, check the name and role, then sign out. Confirm that reloading the dashboard requires sign-in.
+2. Check the desktop sidebar and mobile bottom navigation with a keyboard. Ensure navigation leaves the last row visible, focus is visible and no horizontal scrolling is needed.
+3. Compare the doctor's pending count with Staff access. Check that view-only, scan and admin-level receptionists cannot see that count or link and cannot open /staff/users directly.
+4. Confirm search is disabled for everyone until F11. Capture is hidden for view-only accounts and disabled for upload-capable accounts until F12.
+5. Check Needs identification, Pending review, Processing and Failed against synthetic uploads. Each filter changes only Work queue. Check Clear filter, empty results and recent lists limited to five. Verify no raw OCR, storage keys or patient contact details are shown.
+6. Check loading under throttling, empty lists on an empty database and Retry after restoring a simulated database outage in an isolated environment. Change a receptionist's permissions in another session and confirm the old dashboard session loses access on refresh.
+7. Tab to Account in the navigation and press Enter. The account menu should open with focus on its summary. Press Tab to reach Sign out.
+8. Confirm staff totals stay consistent during search and pagination. After an approval or rejection, reload the doctor dashboard and check the pending count immediately. Direct edits to synthetic fixtures can take up to 30 seconds followed by a refresh to appear in totals.
+
 ## F09 · Staff access
 
 Use synthetic accounts only. Check at 390 px and 1440 px.

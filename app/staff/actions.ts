@@ -1,7 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { database, digest, validEmail } from "./store.mjs";
+import { database, digest, invalidateTotals, validEmail } from "./store.mjs";
 import { issue, matches, passwordHash, signOut } from "./auth";
 
 async function sameOrigin() {
@@ -44,7 +44,10 @@ export async function submit(mode:string, previous:string, form:FormData) {
     if (mode==="signup") {
       const hash=await passwordHash(password);
       const result=await users.updateOne({email},{$setOnInsert:{name,email,hash,role:"receptionist",status:"pending",revision:0,createdAt:at}},{upsert:true});
-      if (result.upsertedId) await audit("staff.requested",result.upsertedId);
+      if (result.upsertedId) {
+        await invalidateTotals(db,"staff");
+        await audit("staff.requested",result.upsertedId);
+      }
       return "pending";
     }
     if (mode==="setup") {
@@ -69,7 +72,7 @@ export async function submit(mode:string, previous:string, form:FormData) {
   } catch {
     return "Staff access is temporarily unavailable. Please try again.";
   }
-  redirect("/staff");
+  redirect("/staff/dashboard");
 }
 
 export async function invitationName(token:string):Promise<string|null> {

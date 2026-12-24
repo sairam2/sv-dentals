@@ -17,7 +17,7 @@ export default async function StaffAccess(){
   return <Guard id={actor.id}><div className="workspace access">
     <aside>
       <strong>Staff workspace</strong>
-      <Link href="/staff">← Workspace home</Link>
+      <Link href="/staff/dashboard">← Dashboard</Link>
       <Link aria-current="page" href="/staff/users">Staff access</Link>
       <details><summary>{actor.name}</summary>Doctor</details>
       <form action={logout}><button>Sign out</button></form>

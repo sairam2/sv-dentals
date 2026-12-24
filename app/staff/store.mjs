@@ -12,6 +12,18 @@ async function connect() {
   try {
     await db.collection("users").createIndex({email:1}, {unique:true});
     await db.collection("users").createIndex({role:1,status:1,createdAt:-1,_id:-1});
+    // Equality prefixes also support queue counts. Match the dashboard's tie-break order.
+    const newest = {createdAt:-1, _id:-1};
+    await db.collection("uploadSnapshots").createIndexes([
+      {key:newest},
+      {key:{associationStatus:1, ...newest}},
+      {key:{reviewStatus:1, ...newest}},
+      {key:{processingStatus:1, ...newest}},
+    ]);
+    await db.collection("patients").createIndexes([
+      {key:{updatedAt:-1, _id:-1}},
+      {key:{patientId:1}},
+    ]);
     for (const name of ["sessions","staffLimits"]) {
       await db.collection(name).createIndex({expiresAt:1}, {expireAfterSeconds:0});
     }
@@ -26,4 +38,14 @@ export function database() {
     connection = undefined;
     throw error;
   });
+}
+
+// Call after a successful staff write or upload creation/status transition.
+// A cache failure must not turn a committed action into a failed response.
+export async function invalidateTotals(db, scope) {
+  try {
+    await db.collection("statusTotals").deleteOne({_id:scope});
+  } catch {
+    console.warn("Status totals will refresh on expiry");
+  }
 }

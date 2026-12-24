@@ -10,7 +10,8 @@ import { randomBytes } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { MongoClient } from "mongodb";
 import { SignJWT } from "jose";
-import { digest } from "../app/staff/store.mjs";
+import { digest, invalidateTotals } from "../app/staff/store.mjs";
+import { cachedTotals } from "../app/staff/totals-cache.ts";
 import { can } from "../app/staff/access.ts";
 
 test("permission boundaries",()=>{
@@ -70,6 +71,42 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   await delay(1500);
   assert.equal(server.exitCode,null);
   assert.equal((await get("")).status,401);
+  const dashboard = async cookie => (await get(cookie,"/staff/dashboard")).text();
+  assert.match(await dashboard(a),/href="\/staff\/users"/);
+  assert.doesNotMatch(await dashboard(""),/Work queue/);
+  await db.collection("patients").insertMany(["PT-101","PT-102"].map(patientId=>({
+    patientId,name:"Synthetic Example",updatedAt:new Date(),phone:"hidden-test-contact"
+  })));
+  await db.collection("uploadSnapshots").insertMany(["failed","processing"].map(processingStatus=>({
+    processingStatus, uploadId:"fixture-"+processingStatus, createdAt:new Date(),objectKey:"private-object-key"
+  })));
+  await invalidateTotals(db,"uploads");
+  const filtered = await (await get(a,"/staff/dashboard?queue=failed")).text();
+  const work = filtered.split('id="work-items"')[1].split("</section>")[0];
+  assert.match(work,/fixture-failed/);
+  assert.doesNotMatch(work,/fixture-processing/);
+  assert.match(filtered,/fixture-processing/);
+  assert.match(filtered,/PT-101/);
+  assert.match(filtered,/PT-102/);
+  assert.doesNotMatch(filtered,/private-object-key|hidden-test-contact/);
+  const cache = db.collection("statusTotals");
+  const totals = scope=>cache.findOne({_id:scope});
+  await t.test("queue totals survive filtering and refresh on invalidation and expiry",async()=>{
+    const before=await totals("uploads");
+    assert.equal(before.totals.failed,1);
+    await dashboard(a);
+    assert.deepEqual((await totals("uploads")).generation,before.generation);
+    const snapshots=db.collection("uploadSnapshots");
+    await snapshots.updateOne({uploadId:"fixture-failed"},{$set:{processingStatus:"processing"}});
+    await invalidateTotals(db,"uploads");
+    const refreshed=await dashboard(a);
+    assert.match(refreshed,/Processing<b>2<\/b>/);
+    assert.equal((await totals("uploads")).totals.failed,0);
+    await snapshots.updateOne({uploadId:"fixture-failed"},{$set:{processingStatus:"failed"}});
+    await cache.updateOne({_id:"uploads"},{$set:{expiresAt:new Date(0)}});
+    await dashboard(a);
+    assert.equal((await totals("uploads")).totals.failed,1);
+  });
   const list=await (await get(a)).json();
   assert.equal(list.items.length,1);
   assert.equal(list.items[0].hash,undefined);
@@ -79,6 +116,9 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
     name:"Test staff "+i,email:"test+"+i+"@example.invalid"
   })));
   const directory=async params=>(await get(a,"/api/v1/users?"+params)).json();
+  await invalidateTotals(db,"staff");
+  await dashboard(a);
+  const staffGeneration=(await totals("staff")).generation;
   const seen=new Set();
   let cursor="";
   for(const size of [20,20,2]){
@@ -95,6 +135,7 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   assert.equal((await directory("status=disabled&q=STAFF%2041")).items.length,1);
   assert.equal((await directory("status=disabled&q=.*")).items.length,0);
   assert.equal((await directory("status=pending&q=staff")).items.length,0);
+  assert.deepEqual((await totals("staff")).generation,staffGeneration);
   for(const invalid of ["cursor=bad","status=unknown","q="+"x".repeat(255)]){
     assert.equal((await get(a,"/api/v1/users?"+invalid)).status,400);
   }
@@ -103,9 +144,15 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   assert.equal(await patch(a,"disable",0,null,true,first),409);
   assert.equal(await patch(a,"reject",0,null,true,target,"https://example.invalid"),403);
   assert.equal(await patch(a,"reject",0),204);
+  assert.deepEqual((await directory("status=rejected")).counts,{rejected:1,disabled:42});
   assert.equal(await patch(b,"reopen",1),204);
   assert.deepEqual((await Promise.all([a,b].map(cookie=>patch(cookie,"approve",2,"admin")))).sort(),[204,409]);
+  assert.deepEqual((await directory("status=active")).counts,{active:1,disabled:42});
   const devices=[await login(target,3),await login(target,3)];
+  const staffHome = await dashboard(devices[0]);
+  assert.match(staffHome,/Work queue/);
+  assert.match(staffHome,/Capture or upload prescription/);
+  assert.doesNotMatch(staffHome,/href="\/staff\/users"/);
   for(const cookie of devices){
     assert.equal((await get(cookie,"/api/v1/session")).status,200);
     assert.equal((await get(cookie)).status,403);
@@ -117,9 +164,86 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   assert.equal(await patch(a,"disable",4),204);
   assert.equal((await get(fresh,"/api/v1/session")).status,401);
   assert.equal(await patch(b,"enable",5,"view"),204);
+  const viewHome = await dashboard(await login(target,6));
+  assert.match(viewHome,/Recent patients/);
+  assert.doesNotMatch(viewHome,/Capture or upload prescription/);
   assert.equal((await get(fresh,"/api/v1/session")).status,401);
   const row=(await directory("status=active")).items[0];
   assert.equal(row.changedBy,"two");
   assert.equal(row.permission,"view");
   assert.equal((await users.findOne({_id:target})).accessHistory.length,6);
+  await t.test("dashboard filters, counts and recent lists use indexes", () => checkDashboardIndexes(db));
+  await t.test("concurrent totals refreshes share one count across clients",async()=>{
+    const peer=new MongoClient(uri);
+    try {
+      const clients=[db,peer.db()];
+      for (const scope of ["staff","uploads"]) {
+        await invalidateTotals(db,scope);
+        for (const state of ["missing","expired","abandoned"]) {
+          if (state!=="missing") await cache.updateOne({_id:scope},{$set:{
+            expiresAt:new Date(0), ...(state==="abandoned"?{leaseUntil:new Date(0)}:{})
+          }});
+          let calls=0;
+          const results=await Promise.all(Array.from({length:16},(_,i)=>
+            cachedTotals(clients[i%2],scope,async()=>{
+              calls++;
+              await delay(100);
+              return {pending:7};
+            })));
+          assert.equal(calls,1,scope+" "+state);
+          for (const result of results) assert.deepEqual(result,{pending:7});
+        }
+      }
+    } finally {
+      await peer.close();
+    }
+  });
+  await t.test("failed or invalidated refreshes cannot block or replace new totals",async()=>{
+    await invalidateTotals(db,"staff");
+    await assert.rejects(cachedTotals(db,"staff",async()=>{throw Error("count failed");}),/count failed/);
+    assert.equal(await totals("staff"),null);
+    const result=await cachedTotals(db,"staff",async()=>{
+      await invalidateTotals(db,"staff");
+      await cachedTotals(db,"staff",async()=>({pending:2}));
+      return {pending:1};
+    });
+    assert.deepEqual(result,{pending:2});
+    assert.deepEqual((await totals("staff")).totals,{pending:2});
+  });
 });
+
+async function checkDashboardIndexes(db) {
+  const uploads = db.collection("uploadSnapshots");
+  const patients = db.collection("patients");
+  const newest = {createdAt:-1, _id:-1};
+  const filters = [
+    {associationStatus:"needs_identification"}, {reviewStatus:"pending"},
+    {processingStatus:"processing"}, {processingStatus:"failed"},
+  ];
+  const indexes = await uploads.indexes();
+  for (const field of new Set(filters.flatMap(Object.keys))) {
+    const index = indexes.find(({key}) => Object.keys(key)[0] === field);
+    assert.deepEqual(Object.entries(index?.key ?? {}), Object.entries({[field]:1, ...newest}));
+  }
+  const rows = Array.from({length:1000}, (_,i) => ({
+    patientId:"fixture-"+i, createdAt:new Date(i), ...filters[i%50],
+  }));
+  await uploads.insertMany(rows);
+  await patients.insertMany(rows.map(({patientId,createdAt}) => ({patientId,updatedAt:createdAt})));
+
+  function checkPlan(plan) {
+    const winner = plan.queryPlanner.winningPlan;
+    const stages = JSON.stringify(winner.queryPlan ?? winner);
+    assert.ok(plan.executionStats.totalKeysExamined > 0, stages);
+    assert.doesNotMatch(stages, /"stage":"(COLLSCAN|SORT)"/);
+  }
+  for (const filter of [{}, ...filters, {$or:filters}]) {
+    checkPlan(await uploads.find(filter).sort(newest).limit(5).explain("executionStats"));
+  }
+  for (const filter of filters) {
+    const plan = await uploads.aggregate([{$match:filter}, {$count:"total"}]).explain("executionStats");
+    checkPlan(plan.stages?.[0].$cursor ?? plan);
+  }
+  checkPlan(await patients.find().sort({updatedAt:-1,_id:-1}).limit(5).explain("executionStats"));
+  checkPlan(await patients.find({patientId:{$in:["fixture-1","fixture-2"]}}).limit(5).explain("executionStats"));
+}
