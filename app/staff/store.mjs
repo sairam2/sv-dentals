@@ -1,5 +1,6 @@
 import { MongoClient } from "mongodb";
 import { createHash } from "node:crypto";
+import { patientSearchIndex } from "./patient-search.mjs";
 
 export const digest = value => createHash("sha256").update(value).digest("hex");
 export const validEmail = value => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -23,6 +24,8 @@ async function connect() {
     await db.collection("patients").createIndexes([
       {key:{updatedAt:-1, _id:-1}},
       {key:{patientId:1}},
+      {key:{normalizedPhone:1}},
+      {key:patientSearchIndex},
     ]);
     for (const name of ["sessions","staffLimits"]) {
       await db.collection(name).createIndex({expiresAt:1}, {expireAfterSeconds:0});

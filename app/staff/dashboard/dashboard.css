@@ -33,6 +33,14 @@
 .dashboard .lookup button {width:auto;min-height:52px;opacity:1;background:#536f65;font-size:.9rem}
 .dashboard .lookup button svg {color:white}
 .dashboard .lookup p {width:100%;margin:0;font-size:.84rem}
+.staff .dashboard form.lookup {margin:0;display:flex;gap:12px;align-items:flex-end}
+.staff .dashboard .lookup button[type=submit] {background:var(--green);color:white;padding-inline:22px}
+.staff .dashboard .lookup button[type=button] {background:#f1f6f3;color:var(--green)}
+.staff .dashboard .lookup button:disabled {color:#536f65;cursor:default}
+.dashboard .lookup button:disabled svg {color:inherit}
+.dashboard .lookup input {min-width:0}
+.dashboard .lookup [role=alert] {color:#922b20}
+.dashboard .recent a {overflow-wrap:anywhere}
 .dashboard .queue-filters {display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 6px}
 .dashboard .queue-filters a {padding:8px 14px;border:1px solid #bdcdc5;border-radius:24px;font-size:.84rem}
 .dashboard .queue-filters [aria-current] {background:var(--green);color:white}

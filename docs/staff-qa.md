@@ -24,6 +24,20 @@ Repeat the command with the same email in uppercase, then try an active doctor a
 
 Account help is manual. No password reset service is configured.
 
+## F11 · Patient search and details
+
+Use an isolated synthetic database with test staff accounts. Import [f11-patients.json](../scripts/fixtures/f11-patients.json) once into its empty `patients` collection as a JSON array. The automated staff test imports the same fixtures into its own temporary database. The app never seeds patient data on startup.
+
+After importing, confirm that `MONGODB_URI` in your shell or `.env.local` selects the intended synthetic database. Run `npm run patients:index` from the repository root. It creates the compound MongoDB index and adds derived search fields in batches of 100 to records missing them. A second run should report zero updated records. Until setup finishes, searching should show a setup message instead of partial results. Retry after setup.
+
+1. At 390 and 1440 px, check signed-out protection on /staff/patients and /staff/patients/PT-1042. Repeat the signed-in flow with a doctor and View only, Scan and Admin-level edit receptionists. All can search and view. Only doctors see Staff access.
+2. Open Patients without a query. Expect no records. Try blank input, an unknown name, Edit search and Clear. Check visible keyboard focus and mobile safe areas.
+3. Search from the dashboard for `00000 00000` and repeat with `+91 00000 00000`. Expect PT-1042, PT-1043 and PT-1044, a shared-number warning, no automatic selection and a missing-name label. The address bar and UI network request URL must omit the search text.
+4. Search `mir` to find two Mira Sample records. Check the distinct IDs, the missing phone on PT-1071 and verified status on PT-1042. Search `mira@example.invalid` and `PT-1043` separately. Check optional email and unverified status. Details must be read-only.
+5. Search `Page Fixture`. Confirm 10 results then 2, with no overlap. Open the second result on page two. Back to results should restore query, page, scroll and focus. Check Previous. Reload should clear the in-memory search.
+6. Test delayed responses, Retry after a failed search and unavailable detail at /staff/patients/PT-missing. Revoke a test session and confirm access is lost. Patient API responses must be private and use no-store. Check that audit events contain actor, time and record references without query text, contact details or clinical data.
+7. Search for `ira`, `ra Sam`, `PT-1042` and `MIRA@EXAMPLE.INVALID`. Confirm two name results and one exact result for each identifier. Check that `zra Sam` returns no results even though the final three letters match.
+
 ## F10 · Dashboard preview
 
 Use synthetic data only. Compare the six F10 Stitch screens at 390 and 1440 px.
@@ -31,7 +45,7 @@ Use synthetic data only. Compare the six F10 Stitch screens at 390 and 1440 px.
 1. Visit /staff/dashboard signed out. Verify sign-in is required and successful login lands on the dashboard. Open Account, check the name and role, then sign out. Confirm that reloading the dashboard requires sign-in.
 2. Check the desktop sidebar and mobile bottom navigation with a keyboard. Ensure navigation leaves the last row visible, focus is visible and no horizontal scrolling is needed.
 3. Compare the doctor's pending count with Staff access. Check that view-only, scan and admin-level receptionists cannot see that count or link and cannot open /staff/users directly.
-4. Confirm search is disabled for everyone until F11. Capture is hidden for view-only accounts and disabled for upload-capable accounts until F12.
+4. Confirm search opens Patients with the entered query. Capture is hidden for view-only accounts and disabled for upload-capable accounts until F12.
 5. Check Needs identification, Pending review, Processing and Failed against synthetic uploads. Each filter changes only Work queue. Check Clear filter, empty results and recent lists limited to five. Verify no raw OCR, storage keys or patient contact details are shown.
 6. Check loading under throttling, empty lists on an empty database and Retry after restoring a simulated database outage in an isolated environment. Change a receptionist's permissions in another session and confirm the old dashboard session loses access on refresh.
 7. Tab to Account in the navigation and press Enter. The account menu should open with focus on its summary. Press Tab to reach Sign out.

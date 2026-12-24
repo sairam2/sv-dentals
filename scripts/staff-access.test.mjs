@@ -1,7 +1,10 @@
 // Run after npm run build. Set F09_MONGOD to a local mongod executable.
 import test from "node:test";
+import fixtures from "./fixtures/f11-patients.json" with {type:"json"};
+import { indexMissingPatients, patientPage, patientSearchIndex } from "../app/staff/patient-search.mjs";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { promisify } from "node:util";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -149,6 +152,9 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   assert.deepEqual((await Promise.all([a,b].map(cookie=>patch(cookie,"approve",2,"admin")))).sort(),[204,409]);
   assert.deepEqual((await directory("status=active")).counts,{active:1,disabled:42});
   const devices=[await login(target,3),await login(target,3)];
+  const patientApi="/api/v1/patients";
+  await indexMissingPatients(db.collection("patients"));
+  assert.equal((await get(devices[0],patientApi+"?q=Sample")).status,200);
   const staffHome = await dashboard(devices[0]);
   assert.match(staffHome,/Work queue/);
   assert.match(staffHome,/Capture or upload prescription/);
@@ -161,6 +167,7 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   assert.equal(await patch(b,"change",3,"scan"),204);
   for(const cookie of devices) assert.equal((await get(cookie,"/api/v1/session")).status,401);
   const fresh=await login(target,4);
+  assert.equal((await get(fresh,patientApi+"?q=Sample")).status,200);
   assert.equal(await patch(a,"disable",4),204);
   assert.equal((await get(fresh,"/api/v1/session")).status,401);
   assert.equal(await patch(b,"enable",5,"view"),204);
@@ -172,7 +179,79 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   assert.equal(row.changedBy,"two");
   assert.equal(row.permission,"view");
   assert.equal((await users.findOne({_id:target})).accessHistory.length,6);
+  await t.test("patient search, shared numbers, detail privacy and revoked access",async()=>{
+    const view=await login(target,6);
+    const url=patientApi+"/PT-1042";
+    for (const cookie of ["",fresh]) {
+      assert.equal((await get(cookie,patientApi+"?q=Mira")).status,401);
+      assert.equal((await get(cookie,url)).status,401);
+    }
+    const patients=db.collection("patients");
+    await patients.insertMany(fixtures.map((row,i)=>({
+      ...row,updatedAt:new Date(),...(i===0 ? {rawOcr:"private",revision:4} : {})
+    })));
+    const pending=await get(view,patientApi+"?q=Mira");
+    assert.equal(pending.status,503);
+    assert.equal((await pending.json()).code,"PATIENT_INDEX_PENDING");
+    const setup=await promisify(execFile)(process.execPath,["scripts/index-patients.mjs"],{
+      env:{...process.env,MONGODB_URI:uri}
+    });
+    assert.match(setup.stdout,/Indexed 16 patient records/);
+    const search=async q=>(await get(view,patientApi+"?q="+encodeURIComponent(q))).json();
+    for(const q of ["00000 00000","+91 (00000) 00000","0000000000"]) {
+      const matches=(await search(q)).items;
+      assert.deepEqual(matches.map(p=>p.patientId),["PT-1042","PT-1043","PT-1044"]);
+      assert.equal(matches[2].name,null);
+      assert.equal(matches[2].verificationStatus,"unverified");
+    }
+    assert.equal((await search("iRa")).items.length,2);
+    assert.equal((await search("pt-1071")).items[0].phone,null);
+    assert.equal((await search("MIRA@example.invalid")).items[0].patientId,"PT-1042");
+    assert.deepEqual((await search(".*")).items,[]);
+    const firstPage=await search("1111111111");
+    const secondPage=await (await get(a,patientApi+"?q=1111111111&cursor="+firstPage.nextCursor)).json();
+    assert.equal(firstPage.items.length,10);
+    assert.equal(secondPage.nextCursor,null);
+    assert.equal(new Set([...firstPage.items,...secondPage.items].map(p=>p.patientId)).size,12);
+    for (const query of ["","?q=%20","?q=Mira&cursor=x","?q="+"a".repeat(255)]) {
+      assert.equal((await get(a,patientApi+query)).status,400);
+    }
+    const detail=await get(view,url);
+    assert.match(detail.headers.get("cache-control"),/no-store/);
+    assert.deepEqual(await detail.json(),{patientId:"PT-1042",name:"Mira Sample",phone:"0000000000",
+      email:"mira@example.invalid",verificationStatus:"verified"});
+    assert.equal((await get(a,patientApi+"/missing")).status,404);
+    const events=await db.collection("auditEvents").find({action:{$in:["patient.search","patient.read"]}}).toArray();
+    assert.ok(events.some(e=>e.action==="patient.read" && e.actor.equals(target)));
+    assert.doesNotMatch(JSON.stringify(events),/Mira|00000 00000|example.invalid/);
+  });
   await t.test("dashboard filters, counts and recent lists use indexes", () => checkDashboardIndexes(db));
+  await t.test("patient lookups use bounded index ranges and preserve literal infix matches",async()=>{
+    const patients=db.collection("patients");
+    assert.equal(await indexMissingPatients(patients),1000);
+    assert.equal(await indexMissingPatients(patients),0);
+    const probe=await patients.find({searchKeys:null},{hint:patientSearchIndex})
+      .sort({_id:1}).limit(100).explain("executionStats");
+    assert.equal(probe.executionStats.totalDocsExamined,0);
+    assert.equal(probe.executionStats.totalKeysExamined,0);
+    for (const [query,expected] of [
+      ["pt-1042",1],["MIRA@EXAMPLE.INVALID",1],["+91 00000 00000",3],
+      ["ira",2],["IR",2],["ra Sam",2],["zra Sam",0],[".*",0],["missing",0]
+    ]) {
+      const plan=await patientPage(patients,query,null,{patientId:1}).limit(11).explain("executionStats");
+      const {nReturned,totalKeysExamined,totalDocsExamined}=plan.executionStats;
+      assert.equal(nReturned,expected,query);
+      assert.ok(totalKeysExamined<=12 && totalDocsExamined<=8,query);
+      const winner=plan.queryPlanner.winningPlan;
+      const stages=JSON.stringify(winner.queryPlan ?? winner);
+      assert.match(stages,/searchKeys_1__id_1/);
+      assert.doesNotMatch(stages,/"stage":"(COLLSCAN|SORT)"/);
+    }
+    const first=await patientPage(patients,"page fixture",null,{_id:1}).limit(10).toArray();
+    const next=await patientPage(patients,"page fixture",first[9]._id,{_id:1}).limit(11).explain("executionStats");
+    assert.equal(next.executionStats.nReturned,2);
+    assert.equal(next.executionStats.totalDocsExamined,2);
+  });
   await t.test("concurrent totals refreshes share one count across clients",async()=>{
     const peer=new MongoClient(uri);
     try {
@@ -229,7 +308,10 @@ async function checkDashboardIndexes(db) {
     patientId:"fixture-"+i, createdAt:new Date(i), ...filters[i%50],
   }));
   await uploads.insertMany(rows);
-  await patients.insertMany(rows.map(({patientId,createdAt}) => ({patientId,updatedAt:createdAt})));
+  await patients.insertMany(rows.map(({patientId,createdAt},i) => ({
+    patientId,updatedAt:createdAt,name:"Synthetic record "+i,email:"record"+i+"@example.invalid",
+    phone:String(2000000000+i)
+  })));
 
   function checkPlan(plan) {
     const winner = plan.queryPlanner.winningPlan;

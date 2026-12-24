@@ -1,0 +1,97 @@
+[
+  {
+    "patientId": "PT-1042",
+    "name": "Mira Sample",
+    "normalizedPhone": "0000000000",
+    "email": "mira@example.invalid",
+    "verificationStatus": "verified"
+  },
+  {
+    "patientId": "PT-1043",
+    "name": "Milan Sample",
+    "phone": "+91 00000 00000",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "PT-1044",
+    "phone": "00000 00000",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "PT-1071",
+    "name": "Mira Sample",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-0",
+    "name": "Page Fixture 1",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-1",
+    "name": "Page Fixture 2",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-2",
+    "name": "Page Fixture 3",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-3",
+    "name": "Page Fixture 4",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-4",
+    "name": "Page Fixture 5",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-5",
+    "name": "Page Fixture 6",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-6",
+    "name": "Page Fixture 7",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-7",
+    "name": "Page Fixture 8",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-8",
+    "name": "Page Fixture 9",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-9",
+    "name": "Page Fixture 10",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-10",
+    "name": "Page Fixture 11",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  },
+  {
+    "patientId": "EX-11",
+    "name": "Page Fixture 12",
+    "phone": "1111111111",
+    "verificationStatus": "unverified"
+  }
+]

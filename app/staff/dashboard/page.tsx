@@ -1,15 +1,12 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { clinicContent } from "../../content";
-import { can, levels, validLevel } from "../access";
-import { logout } from "../actions";
+import { can } from "../access";
 import { session } from "../auth";
-import Guard from "../guard";
 import { queues, summary, type Queue, type Upload } from "./summary";
-import Icon from "./dashboard-icon";
-import AccountLink, { Retry } from "./account-link";
-import "./dashboard.css";
+import { Retry } from "./account-link";
+import Workspace from "./workspace";
+import { DashboardLookup } from "../patients/search-memory";
 
 export const metadata = { title: "Staff dashboard" };
 const home = "/staff/dashboard";
@@ -28,10 +25,6 @@ function UploadStatus({row}:{row:Upload}) {
   </span>;
 }
 
-function SignOut(){
-  return <form action={logout}><button><Icon name="logout"/>Sign out</button></form>;
-}
-
 export default async function Dashboard({searchParams}: {searchParams: Promise<{queue?: string}>}) {
   const user = await session().catch(() => undefined);
   if (user === undefined) return <section role="alert">Unable to verify access.<Retry/></section>;
@@ -42,36 +35,9 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
   const doctor = can(user,"manageStaff");
   const capture = can(user,"upload");
   const data = await summary(user.id,doctor,selected).catch(() => null);
-  const role = doctor ? "Doctor" : validLevel(user.permission) ? levels[user.permission] : "Receptionist";
-
-  return <Guard id={user.id}><div className="dashboard">
-    <aside>
-      <div className="clinic-brand"><Icon name="clinic"/><strong>{clinicContent.name}<small>Triplicane, Chennai</small></strong></div>
-      <nav aria-label="Staff navigation">
-        <Link href={home} aria-current="page"><Icon name="dashboard"/>Dashboard</Link>
-        {doctor && <Link href="/staff/users" prefetch={false}><Icon name="staff"/>Staff access
-          {data && <b aria-label={data.requests+" pending requests"}>{data.requests}</b>}</Link>}
-        <AccountLink/>
-      </nav>
-      <SignOut/>
-    </aside>
-    <div className="dashboard-body">
-      <div className="dash-heading">
-        <div><h1>Staff dashboard</h1>
-          <p>{capture?"Patient lookup, prescription capture and record review":"Patient lookup and processing status · View only"}</p>
-        </div>
-        <details id="account">
-          <summary><Icon name="account"/><span>{user.name}<small>{role}</small></span></summary>
-          <SignOut/>
-        </details>
-      </div>
-      <section className="lookup" aria-label="Patient search and prescription capture">
-        <label>Find a patient
-          <span><Icon name="search"/><input disabled type="search" placeholder="Name, phone, patient ID or email"/></span>
-        </label>
-        {capture && <button disabled><Icon name="camera"/>Capture or upload prescription</button>}
-        <p>{capture?"Patient search and prescription capture are temporarily unavailable.":"Patient search is temporarily unavailable."}</p>
-      </section>
+  return <Workspace user={user} requests={data?.requests} title="Staff dashboard"
+    description={capture?"Patient lookup, prescription capture and record review":"Patient lookup and processing status · View only"}>
+      <DashboardLookup actor={user.id} capture={capture}/>
       {!data ? <section role="alert"><h2>Unable to load dashboard items</h2>
         <p>Check your connection and try again.</p><Retry/></section> : <>
         <section aria-labelledby="work-heading">
@@ -101,7 +67,7 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
           <section>
             <h2>Recent patients</h2>
             {data.patients.length ? <ul>{data.patients.map(patient =>
-              <li key={patient._id.toString()}><strong>{patient.name || "Name unavailable"}</strong><span>{patient.patientId}</span></li>)}</ul>
+              <li key={patient._id.toString()}><Link prefetch={false} href={"/staff/patients/"+encodeURIComponent(patient.patientId)}>{patient.name || "Name not recorded"}</Link><span>{patient.patientId}</span></li>)}</ul>
               : <p className="empty">No patient records yet.</p>}
           </section>
           <section>
@@ -113,6 +79,5 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
           </section>
         </div>
       </>}
-    </div>
-  </div></Guard>;
+  </Workspace>;
 }
