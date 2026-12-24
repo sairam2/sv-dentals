@@ -11,6 +11,7 @@ async function connect() {
   const db = client.db();
   try {
     await db.collection("users").createIndex({email:1}, {unique:true});
+    await db.collection("users").createIndex({role:1,status:1,createdAt:-1,_id:-1});
     for (const name of ["sessions","staffLimits"]) {
       await db.collection(name).createIndex({expiresAt:1}, {expireAfterSeconds:0});
     }

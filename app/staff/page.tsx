@@ -13,6 +13,8 @@ export default async function Workspace(){
     <aside><strong>Staff workspace</strong><Link href="/staff" aria-current="page">Workspace home</Link>
     <details><summary>Account</summary>{user.name} · {user.role}</details>
     <form action={logout}><button>Sign out</button></form></aside>
-    <section><small>{user.role} workspace</small><h1>Welcome to the clinic</h1><p>Signed in as {user.name}</p></section>
+    <section><small>{user.role} workspace</small><h1>Welcome to the clinic</h1><p>Signed in as {user.name}</p>
+      {user.role==="doctor" && <Link href="/staff/users" prefetch={false}>Staff access →</Link>}
+    </section>
   </div></Guard>;
 }

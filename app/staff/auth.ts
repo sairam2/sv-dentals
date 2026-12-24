@@ -4,6 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { ObjectId, type Document } from "mongodb";
 import { database, digest } from "./store.mjs";
+import { can } from "./access";
 
 const cookie = "clinic_session";
 const lifetime = 8 * 3600;
@@ -54,7 +55,8 @@ export async function session(logout=false) {
   const record = await db.collection("sessions").findOne({...filter,expiresAt:{$gt:new Date()}});
   if (!record) return null;
   const user = await db.collection("users").findOne({_id:record.userId,revision:record.revision,status:"active",role:{$in:["doctor","receptionist"]}});
-  return user ? {id:user._id.toString(),name:user.name,role:user.role,status:"active",permission:user.permission} : null;
+  if (!user || !can({role:user.role,status:user.status,permission:user.permission},"read")) return null;
+  return {id:user._id.toString(),name:user.name,role:user.role,status:"active",permission:user.permission};
 }
 
 export async function signOut() {
