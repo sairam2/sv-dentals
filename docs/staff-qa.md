@@ -1,3 +1,13 @@
+# F16 prescription history and secure document viewing
+
+Use an isolated synthetic database. Keep the F13–F15 checks below and repeat any outstanding regressions during this pass. History is read-only. Use F14 and F15 to prepare a patient with two cards, a repeated photo showing the same visit, a same-day pair, an unknown visit date and at least one multi-page upload. Include a second patient with no cards. The automated suite simulates all external services.
+
+1. Open Patients, search for a shared mobile, open a patient and return to results. Verify the previous search, position and focused row. Check the empty patient, multiple cards, identity status, latest upload times in IST, consultation dates and independent clinical review badges. Check the View card history link from F15.
+2. Open a card. Verify Consultations and Uploaded copies at 390 px and 1440 px. Check newest visits first, same-day IDs distinct and undated visits last. One visit should have two source references without a second visit being created. Check pagination, incomplete extraction and no linked copies.
+3. Open a visit, compare with a prior visit, then return. On desktop compare side by side. On mobile check the return control. Verify the same tab, position and keyboard focus on return. Check corrected values, unreadable vs absent fields, review attribution and re-review status.
+4. Open a source on page two. Check patient, card, timestamp and page, switch copies, zoom in and out, fit the page, use keyboard controls and close with Escape. Verify focus returns to the opening button. Test offline, reconnect and Retry. Switch patients and ensure no previous preview remains.
+5. Check all four roles. View only has no capture or review actions. Scan can capture. Doctor and Admin-level edit can view raw text and open clinical review. Check sign-out, expired and revoked sessions, wrong patient or card, and a reassigned upload using an old history link. The previous card must no longer serve that original. Confirm no storage credentials, object keys or public image links appear in history responses.
+
 # Combined F14 and F15 handoff
 
 Both features await independent code review and browser QA. Review F14 commit `bc21247` and the F15 commit together. Run the F13 manual follow-up and F14 checks below, then continue from a linked, completed synthetic upload. No live provider calls are required for the automated suite.
@@ -39,7 +49,7 @@ For the recovery regression, use simulated storage and Vision. Seed two unclaime
 Use synthetic data only. F07 Stage B is still required before any real prescription. For a local run use the staff setup below and [private R2 setup](cloudflare-r2.md).
 
 - Live extraction defaults off. Use `npm run dev` and open /staff/uploads. A new confirmed upload should show Original saved and Waiting to process. Its private original should open without Vision.
-- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect eleven passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
+- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect twelve passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
 - Only for a separately authorized live synthetic test, configure Google Application Default Credentials on the server and set `OCR_ENABLED=true` and `OCR_MONTHLY_PAGE_LIMIT=1` in .env.local before restarting. Use a fresh, isolated database with no outstanding jobs. Use scripts/fixtures/vision-synthetic-card.png. Restore disabled mode and restart afterwards. Each attempted page can incur charges. The server counts reservations by UTC month per database, including provider errors. It accepts lower integer limits up to 500. Other databases, standalone smoke scripts and direct Google calls are outside this counter.
 
 ## Manual checks

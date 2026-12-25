@@ -2,6 +2,7 @@
 import test from "node:test";
 import {checkIdentity} from "./identity-checks.mjs";
 import {checkCards} from "./card-checks.mjs";
+import {checkHistory} from "./history-checks.mjs";
 import {fakeStorage,checkUploads} from "./upload-checks.mjs";
 import fixtures from "./fixtures/f11-patients.json" with {type:"json"};
 import { indexMissingPatients, patientPage, patientSearchIndex } from "../app/staff/patient-search.mjs";
@@ -279,6 +280,13 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
       return login((await users.findOne({name:"f14"+permission}))._id);
     }
     await checkCards({db,origin,get,doctor:await login(first),view:await token("view"),
+      scan:await token("scan"),admin:await token("admin"),revoked:fresh});
+  });
+  await t.test("F16 patient history, original scope, pagination and role checks",async()=>{
+    async function token(permission){
+      return login((await users.findOne({name:"f14"+permission}))._id);
+    }
+    await checkHistory({db,get,doctor:await login(first),view:await token("view"),
       scan:await token("scan"),admin:await token("admin"),revoked:fresh});
   });
   await t.test("concurrent totals refreshes share one count across clients",async()=>{

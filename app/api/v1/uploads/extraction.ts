@@ -38,7 +38,7 @@ export function schedule(db:Db,id:string|null){
 const headers={"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"};
 const reply=(status:number,data:unknown=null)=>Response.json(data,{status,headers});
 type Context={params:Promise<{id:string}>};
-export async function extraction(request:Request,{params}:Context,original=false){
+export async function extraction(request:Request,{params}:Context,original=false,scope?:{patientId:string;cardId:string}){
   try{
     const write=request.method==="POST";
     if(write && request.headers.get("origin")!==process.env.STAFF_ORIGIN) return reply(403);
@@ -50,7 +50,7 @@ export async function extraction(request:Request,{params}:Context,original=false
     const db:Db=await database();
     const raw=can(user,"editClinical");
     if(!original) await expireJobs(db,id);
-    const item=await db.collection("uploadSnapshots").findOne({uploadId:id,storageStatus:"uploaded"},
+    const item=await db.collection("uploadSnapshots").findOne({uploadId:id,storageStatus:"uploaded",...scope},
       {projection:original?{pages:1,bucket:1}:{createdAt:1,uploadedBy:1,pageCount:1,attempts:1,
         processingStatus:1,associationStatus:1,reviewStatus:1,queuedAt:1,patientId:1,associationVersion:1,cardId:1,clinicalVersion:1,
         ...(!write?{"results.structured":1,...(raw?{"results.raw":1}:{})}:{})}});
@@ -63,6 +63,11 @@ export async function extraction(request:Request,{params}:Context,original=false
       const page:Original=item.pages[n-1];
       const bytes=await read(item.bucket,page);
       if(!bytes) return reply(503);
+      if(scope){
+        if((await session())?.id!==user.id)return reply(401);
+        if(!await db.collection("uploadSnapshots").findOne({_id:item._id,...scope,storageStatus:"uploaded"},
+          {projection:{_id:1}}))return reply(404);
+      }
       await db.collection("auditEvents").insertOne({...audit,action:"original.read",page:n});
       return new Response(new ReadableStream({start(controller){
         controller.enqueue(bytes);controller.close();

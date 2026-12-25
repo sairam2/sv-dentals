@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../dashboard/dashboard-icon";
 import { useSearch } from "./search-memory";
+import { History,type HistoryProps } from "./history";
 
 type Patient={
   patientId:string; name:string|null; phone:string|null; email:string|null;
@@ -140,11 +141,16 @@ export function Search({actor}:{actor:string}) {
   </>;
 }
 
-export function Details({id}:{id:string}) {
+export function Details(props:HistoryProps) {
+  const {id,cardId,capture}=props;
   return <>
-    <Link className="patient-back" href="/staff/patients" prefetch={false}>← Back to results</Link>
+    <div className="history-row">
+      <Link className="patient-back" href={cardId?"/staff/patients/"+encodeURIComponent(id):"/staff/patients"} prefetch={false}>
+        ← {cardId?"Back to patient":"Back to results"}</Link>
+      {capture && <Link className="history-primary" href="/staff/uploads/new" prefetch={false}>Capture prescription</Link>}
+    </div>
     <RecordRequest<Patient> path={"/"+encodeURIComponent(id)}>{p=>
-      <section className="patient-details">
+      <><section className="patient-details">
         <small>{p.patientId}</small>
         <div><h2>{p.name||"Name not recorded"}</h2><Badge patient={p}/></div>
         <dl>
@@ -153,8 +159,7 @@ export function Details({id}:{id:string}) {
           <div><dt>Mobile number</dt><dd>{p.phone||"Mobile not recorded"}</dd></div>
           <div><dt>Email</dt><dd>{p.email||"Email not provided"}</dd></div>
         </dl>
-        <p>Read-only view. This page shows patient identity and contact details.</p>
-      </section>}
+      </section><History {...props}/></>}
     </RecordRequest>
   </>;
 }

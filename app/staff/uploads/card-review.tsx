@@ -132,6 +132,8 @@ export default function CardReview({id,back,doctor,edit,attach,pages,Original,cl
     <section className="card-header">
       <div className="upload-row"><h2>{patientLabel}</h2><strong>{cardId||"Card not selected"}</strong></div>
       <p>Patient identity · {statuses[patient.verificationStatus]||"Unverified"}</p>
+      {cardId && <Link href={"/staff/patients/"+encodeURIComponent(patient.patientId)+"/cards/"+encodeURIComponent(cardId)}
+        prefetch={false} onNavigate={event=>{if(!leave())event.preventDefault();}}>View card history →</Link>}
       <div className="upload-row"><ol>{["Card","Entries","Review"].map(s=><li key={s} aria-current={stage===s?"step":undefined}>{s}</li>)}</ol>
         {attach && <button className="secondary" onClick={()=>{if(leave())identity();}}>Review identity</button>}</div>
       {message && <p role="status">{message}</p>}
