@@ -27,6 +27,7 @@ function Outcome({actor}:{actor:string}){
     <dl>{[["Reference",receipt.uploadId],["Pages",pageLabel(receipt.pageCount)],["Uploaded by",receipt.uploadedBy],["Time",uploadTime(receipt.createdAt)]].map(([label,value])=>
       <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <div className="upload-actions"><button onClick={clear}>Capture another prescription</button>
+      <Link href={"/staff/uploads/"+receipt.uploadId} onNavigate={clear}>View status</Link>
       <Link href="/staff/uploads" onNavigate={clear}>View uploads</Link></div>
   </section>;
   return <section className="transfer-panel">

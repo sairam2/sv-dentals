@@ -55,7 +55,8 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
   const db=client.db(new URL(uri).pathname.slice(1));
   const storage=await fakeStorage(t);
   const server=launch(process.execPath,["--import","./scripts/fixtures/r2-test-transport.mjs","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","43872"],
-    {...process.env,...storage,MONGODB_URI:uri,STAFF_ORIGIN:origin,STAFF_SESSION_SECRET:secret});
+    {...process.env,...storage,MONGODB_URI:uri,STAFF_ORIGIN:origin,STAFF_SESSION_SECRET:secret,
+      GOOGLE_APPLICATION_CREDENTIALS:join(dir,"no-live-credentials"),OCR_ENABLED:"true",OCR_MONTHLY_PAGE_LIMIT:"10"});
   const users=db.collection("users");
   async function add(name,role,status="active"){
     return (await users.insertOne({name,role,status,revision:0,createdAt:new Date(),hash:"hidden",email:name+"@example.invalid"})).insertedId;
@@ -306,8 +307,11 @@ async function checkDashboardIndexes(db) {
   ];
   const indexes = await uploads.indexes();
   for (const field of new Set(filters.flatMap(Object.keys))) {
-    const index = indexes.find(({key}) => Object.keys(key)[0] === field);
+    const index = indexes.find(({key}) => Object.keys(key)[0] === field && key.createdAt===-1);
     assert.deepEqual(Object.entries(index?.key ?? {}), Object.entries({[field]:1, ...newest}));
+  }
+  for(const field of ["processingStatus","associationStatus","reviewStatus"]){
+    assert.ok(indexes.some(({key})=>JSON.stringify(key)===JSON.stringify({storageStatus:1,[field]:1,...newest})));
   }
   const rows = Array.from({length:1000}, (_,i) => ({
     patientId:"fixture-"+i, createdAt:new Date(i), ...filters[i%50],

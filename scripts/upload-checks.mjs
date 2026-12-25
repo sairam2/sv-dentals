@@ -3,6 +3,8 @@ import {once} from "node:events";
 import {createHash,randomUUID} from "node:crypto";
 import assert from "node:assert/strict";
 import sharp from "sharp";
+import {setTimeout as delay} from "node:timers/promises";
+import {checkOcr} from "./ocr-checks.mjs";
 
 export async function fakeStorage(t){
   const objects=new Map();
@@ -94,7 +96,12 @@ export async function checkUploads({db,origin,get,a,b,otherSession,view,revoked,
   }
   const confirmations=await Promise.all([post(a,{page:2},path),post(a,{page:2},path)]);
   assert.deepEqual(confirmations.map(r=>r.status).sort(),[200,201]);
+  for(let i=0;i<60;i++){
+    if((await (await get(view,path)).json()).processingStatus==="completed") break;
+    await delay(100);
+  }
   const receipt=await (await get(view,path)).json();
+  assert.equal(receipt.processingStatus,"completed");
   assert.equal(receipt.pageCount,3);
   assert.equal(receipt.storageStatus,"uploaded");
   assert.equal(receipt.uploadedBy,"one");
@@ -105,7 +112,7 @@ export async function checkUploads({db,origin,get,a,b,otherSession,view,revoked,
   const snapshots=db.collection("uploadSnapshots");
   assert.equal(await snapshots.countDocuments({uploadId:receipt.uploadId}),1);
   const saved=await snapshots.findOne({uploadId:receipt.uploadId});
-  assert.equal(saved.history.length,1);
+  assert.deepEqual(saved.history.map(h=>h.action),["upload.created","ocr.started","ocr.completed"]);
   assert.equal(saved.history[0].action,"upload.created");
   assert.deepEqual(saved.pages.map(p=>p.sha256),pages.map(p=>p.sha256));
   assert.equal(await db.collection("statusTotals").findOne({_id:"uploads"}),null);
@@ -163,4 +170,5 @@ export async function checkUploads({db,origin,get,a,b,otherSession,view,revoked,
   }
   assert.equal(cursor,"");
   assert.equal(seen.size,43);
+  await checkOcr({db,get,view,revoked,a,origin,path,saved,files});
 }

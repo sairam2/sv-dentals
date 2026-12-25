@@ -9,3 +9,9 @@ https.request=function(options,...args){
     method:options.method,path:options.path},...args);
 };
 syncBuiltinESMExports();
+
+import vision from "@google-cloud/vision";
+vision.ImageAnnotatorClient.prototype.batchAnnotateImages=async function(input,options){
+  if(input.requests.length!==1 || options.retry!==null) throw Error("Unexpected Vision request");
+  return [{responses:[{fullTextAnnotation:{text:"Patient name: Synthetic Example\nNotes: <literal>"}}]}];
+};

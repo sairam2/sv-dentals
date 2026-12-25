@@ -1,3 +1,25 @@
+# F13 manual follow-up during F14 QA
+
+Start the F14 journey with a newly confirmed synthetic upload. Check that OCR starts automatically without pressing Start extraction. Interrupt the status fetch, restore connectivity and choose Reload status. Confirm the original reference, page count and one processing attempt, then continue into Review identity. Use simulated services unless a live test has been authorized.
+
+# F13 processing and review queue
+
+For the recovery regression, use simulated storage and Vision. Seed two unclaimed processing uploads and open Failed so both are hidden. One list request should recover both short jobs exactly once. For a longer backlog the browser should continue refreshing every eight seconds until global processing finishes, even on an empty filtered page. Without an open queue or another request, work left beyond the server time window waits for the next queue visit.
+
+Use synthetic data only. F07 Stage B is still required before any real prescription. For a local run use the staff setup below and [private R2 setup](cloudflare-r2.md).
+
+- Live extraction defaults off. Use `npm run dev` and open /staff/uploads. A new confirmed upload should show Original saved and Waiting to process. Its private original should open without Vision.
+- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect nine passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
+- Only for a separately authorized live synthetic test, configure Google Application Default Credentials on the server and set `OCR_ENABLED=true` and `OCR_MONTHLY_PAGE_LIMIT=1` in .env.local before restarting. Use a fresh, isolated database with no outstanding jobs. Use scripts/fixtures/vision-synthetic-card.png. Restore disabled mode and restart afterwards. Each attempted page can incur charges. The server counts reservations by UTC month per database, including provider errors. It accepts lower integer limits up to 500. Other databases, standalone smoke scripts and direct Google calls are outside this counter.
+
+## Manual checks
+
+1. At 390 and 1440 px check the receipt, dashboard chips, filters, overlapping statuses, empty results, keyboard focus, Previous and Next with over 20 uploads and Back to uploads. Check that queue rows have no clinical text or thumbnails.
+2. With enabled synthetic processing, confirm a new upload starts automatically. Existing waiting uploads require Start extraction. Leave and reopen the queue. A queued job can be picked up when the queue or detail is read. A claim interrupted for five minutes should become Failed on the next read. Recovery depends on these requests when the original background function stops.
+3. Compare each page with its read-only fields, including mobile Original and Extracted views, zoom, multiple dates, missing fields and unreadable text. Check that completing extraction leaves identification and review outstanding. No patient or verified record should be created.
+4. Check all four access levels. Only doctors and Admin-level edit can access raw transcription. View only cannot start or retry. Revoke a session and check direct original and extraction URLs. Confirm no public storage links, private keys or transcripts in the list.
+5. In isolated tests simulate a provider error after page one. Check that retry retains saved results and the original reference. Confirm two manual retries maximum, simultaneous retry safety, no retry after success and no provider call at the cap. Interrupt a status fetch and check Reload status does not create another attempt.
+
 # F08 and F08A manual QA
 
 Use Node 24 and a dedicated synthetic MongoDB database. From the project root run npm ci on a fresh checkout. Copy .env.example to .env.local if absent. Set MONGODB_URI with an explicit database name and STAFF_ORIGIN to http://localhost:3000 without a trailing slash. Generate STAFF_SESSION_SECRET locally with the following command and save the output only in .env.local.

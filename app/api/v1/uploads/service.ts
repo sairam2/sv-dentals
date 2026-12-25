@@ -1,4 +1,7 @@
 import "server-only";
+import { queues, type Queue } from "@/app/staff/dashboard/summary";
+import { queued, pageLimit, expireJobs } from "@/app/staff/ocr/jobs.mjs";
+import { schedule } from "./extraction";
 import { randomBytes, randomUUID } from "node:crypto";
 import { ObjectId, type Db, type WithId, MongoServerError } from "mongodb";
 import { session } from "@/app/staff/auth";
@@ -13,7 +16,7 @@ type Draft={
   actor:ObjectId; requestKey:string; uploadId:string; createdAt:Date; bucket:string;
   fingerprint:string; pages:Original[]; saved:number[];
 };
-const fields={uploadId:1,createdAt:1,pageCount:1,uploadedBy:1,storageStatus:1};
+const fields={uploadId:1,createdAt:1,pageCount:1,uploadedBy:1,storageStatus:1,processingStatus:1,associationStatus:1,reviewStatus:1};
 const reply=(status:number,body:unknown=null)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 const validId=/^UP-[A-F0-9]{16}$/;
 const maxJsonBytes=4096;
@@ -70,18 +73,28 @@ async function read(db:Db,user:Actor,request:Request,id?:string){
     return pending ? reply(200,{uploadId:id,storageStatus:"pending",saved:pending.saved}) : reply(404);
   }
   const cursor=new URL(request.url).searchParams.get("cursor");
-  const filter:Record<string,unknown>={storageStatus:"uploaded"};
+  const key=new URL(request.url).searchParams.get("filter");
+  if(key && !Object.hasOwn(queues,key)) return reply(400);
+  const filter:Record<string,unknown>={storageStatus:"uploaded",...(key?queues[key as Queue].filter:{})};
   if(cursor!==null){
     const parts=/^(\d{1,15}):([a-f0-9]{24})$/.exec(cursor);
     if(!parts) return reply(400);
     const createdAt=new Date(Number(parts[1]));
     filter.$or=[{createdAt:{$lt:createdAt}},{createdAt,_id:{$lt:new ObjectId(parts[2])}}];
   }
-  const rows=await snapshots.find(filter,{projection:fields}).sort({createdAt:-1,_id:-1}).limit(21).toArray();
+  await expireJobs(db,null);
+  // Recovery must not depend on the current cursor, filter or visible rows.
+  const [rows,active]=await Promise.all([
+    snapshots.find(filter,{projection:fields}).sort({createdAt:-1,_id:-1}).limit(21).toArray(),
+    pageLimit()?snapshots.findOne({storageStatus:"uploaded",processingStatus:"processing"},
+      {projection:{_id:1}}):null
+  ]);
+  if(active) schedule(db,null);
   const last=rows[19];
-  return reply(200,{items:rows.slice(0,20).map(row=>({
+  return reply(200,{processingActive:!!active,items:rows.slice(0,20).map(row=>({
     uploadId:row.uploadId,pageCount:row.pageCount,createdAt:row.createdAt,
-    uploadedBy:row.uploadedBy,storageStatus:row.storageStatus
+    uploadedBy:row.uploadedBy,storageStatus:row.storageStatus,processingStatus:row.processingStatus,
+    associationStatus:row.associationStatus,reviewStatus:row.reviewStatus
   })),nextCursor:rows.length>20?last.createdAt.getTime()+":"+last._id:null});
 }
 
@@ -139,10 +152,14 @@ async function submit(db:Db,user:Actor,key:string|null,input:{pages?:PageInfo[];
   const result=await snapshots.updateOne({_id},{$setOnInsert:{
     uploadId,createdAt:at,updatedAt:at,uploadedBy:user.name,actor:owner.actor,
     pages,bucket:draft.bucket,pageCount:pages.length,storageStatus:"uploaded",
-    processingStatus:"uploaded",associationStatus:"needs_identification",reviewStatus:"unreviewed",
+    ...(pageLimit()?queued(owner.actor,at):{processingStatus:"uploaded"}),
+    associationStatus:"needs_identification",reviewStatus:"unreviewed",
     history:[{action:"upload.created",actor:owner.actor,at}]
   }},{upsert:true});
-  if(result.upsertedCount) await invalidateTotals(db,"uploads");
+  if(result.upsertedCount){
+    schedule(db,uploadId);
+    await invalidateTotals(db,"uploads");
+  }
   const receipt=await snapshots.findOne({_id},{projection:{...fields,_id:0}});
   return reply(result.upsertedCount?201:200,receipt);
 }

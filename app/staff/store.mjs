@@ -20,6 +20,11 @@ async function connect() {
     await db.collection("uploadSnapshots").createIndexes([
       {key:{uploadId:1},partialFilterExpression:{uploadId:{$type:"string"}}},
       {key:{storageStatus:1,...newest}},
+      {key:{storageStatus:1,processingStatus:1,...newest}},
+      {key:{storageStatus:1,reviewStatus:1,...newest}},
+      {key:{storageStatus:1,associationStatus:1,...newest}},
+      {key:{processingStatus:1,queuedAt:1}},
+      {key:{processingStatus:1,leaseUntil:1}},
       {key:newest},
       {key:{associationStatus:1, ...newest}},
       {key:{reviewStatus:1, ...newest}},

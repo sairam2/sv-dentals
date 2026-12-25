@@ -45,17 +45,18 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
           <p>Processing and review are tracked separately. Only doctors can verify records.</p>
           <nav className="queue-filters" aria-label="Filter work queue">
             {Object.entries(queues).map(([key,item]) =>
-              <Link key={key} href={selected===key?home:home+"?queue="+key} scroll={false}
+              <Link key={key} href={"/staff/uploads?filter="+key}
                 prefetch={false} aria-current={selected===key?"true":undefined}>
                 {item.label}<b>{data.counts[key]}</b>
               </Link>)}
           </nav>
           {selected && <Link className="clear" href={home} scroll={false}>Clear filter ×</Link>}
+          <Link prefetch={false} href={"/staff/uploads"+(selected?"?filter="+selected:"")}>Open processing and review queue →</Link>
           <div id="work-items">
             {data.work.length ? <ul>{data.work.map(row=>{
               const name = row.patientId && data.names.get(row.patientId);
               return <li key={row._id.toString()}>
-                <div><strong>{row.patientId ? [name,row.patientId].filter(Boolean).join(" · ") : "Upload "+row.uploadId}</strong>
+                <div><Link prefetch={false} href={"/staff/uploads/"+row.uploadId+(selected?"?filter="+selected:"")}>{row.patientId ? [name,row.patientId].filter(Boolean).join(" · ") : "Upload "+row.uploadId}</Link>
                   <small>{row.patientId ? row.uploadId : "Unlinked patient"} · {time.format(row.createdAt)} IST</small>
                 </div>
                 <UploadStatus row={row}/>
@@ -73,7 +74,7 @@ export default async function Dashboard({searchParams}: {searchParams: Promise<{
           <section>
             <h2>Recent uploads</h2>
             {data.uploads.length ? <ul>{data.uploads.map(row =>
-              <li key={row._id.toString()}><div><strong>{row.uploadId}</strong><small>{time.format(row.createdAt)} IST</small></div>
+              <li key={row._id.toString()}><div><Link href={"/staff/uploads/"+row.uploadId} prefetch={false}>{row.uploadId}</Link><small>{time.format(row.createdAt)} IST</small></div>
                 <UploadStatus row={row}/></li>)}</ul>
               : <p className="empty">No prescriptions uploaded yet.</p>}
           </section>

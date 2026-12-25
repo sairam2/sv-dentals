@@ -7,6 +7,8 @@ import {pageLabel,type Receipt} from "./shared";
 type Job=Progress & {actor:string;files:File[];key:string;error?:string;replacePage?:boolean;receipt?:Receipt};
 type Draft={actor:string;files:File[];index:number};
 type Controller={
+  queue:{filter:string;pages:string[]};
+  setQueue:(queue:{filter:string;pages:string[]})=>void;
   job:Job|null;
   draft:Draft|null;
   edit:(draft:Draft|null)=>void;
@@ -17,6 +19,7 @@ const Context=createContext<Controller|null>(null);
 export function useTransfers(){return useContext(Context)!;}
 
 export function Transfers({children}:{children:React.ReactNode}){
+  const [queue,setQueue]=useState({filter:"",pages:[""]});
   const [job,setJob]=useState<Job|null>(null);
   const [draft,edit]=useState<Draft|null>(null);
   const active=useRef<AbortController|null>(null);
@@ -44,13 +47,13 @@ export function Transfers({children}:{children:React.ReactNode}){
         error:error instanceof UploadError?error.message:"Check your connection and retry. Confirmed pages will not be duplicated."});
     } finally {active.current=null;}
   }
-  return <Context.Provider value={{job,draft,edit,start,clear:()=>{if(!active.current)setJob(null);}}}>{children}</Context.Provider>;
+  return <Context.Provider value={{queue,setQueue,job,draft,edit,start,clear:()=>{if(!active.current)setJob(null);}}}>{children}</Context.Provider>;
 }
 
 export function UploadHeading({description=false}:{description?:boolean}){
   const {job,draft}=useTransfers();
   const path=usePathname();
-  if(path==="/staff/uploads") return description?"Newest prescription uploads and active transfers":"Upload queue";
+  if(path==="/staff/uploads") return description?"Track saved originals, text extraction and items needing staff attention.":"Processing and review queue";
   if(job?.receipt) return description?"Processing happens separately after upload.":"Prescription uploaded";
   if(job?.error) return description?"Your confirmed pages are safe.":"Upload interrupted";
   if(job) return description?"Keep this screen open until the upload is confirmed.":"Uploading "+pageLabel(job.files.length);

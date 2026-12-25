@@ -23,7 +23,7 @@ export function storage(){
         Bucket:bucket,Key:page.key,ContentLength:page.size,ContentType:page.type,IfNoneMatch:"*"
       }),{expiresIn:180,signableHeaders:new Set(["content-type","content-length","if-none-match"])});
     },
-    async verify(page:Original){
+    async read(page:Original){
       const object=await client.send(new GetObjectCommand({Bucket:bucket,Key:page.key}),
         {abortSignal:AbortSignal.timeout(25_000)});
       if(!object.Body || object.ContentLength!==page.size || object.ContentType!==page.type){
@@ -32,6 +32,11 @@ export function storage(){
       }
       const bytes=await object.Body.transformToByteArray();
       if(bytes.length!==page.size || createHash("sha256").update(bytes).digest("hex")!==page.sha256) return false;
+      return bytes;
+    },
+    async verify(page:Original){
+      const bytes=await this.read(page);
+      if(!bytes) return false;
       try {
         const image=sharp(bytes,{limitInputPixels:64_000_000,failOn:"error"});
         const info=await image.metadata();
