@@ -48,7 +48,7 @@ No MongoDB, OCR, staff account or clinical data dependency for the public showca
 | F11 | Patient search and details | F09, F07 Stage A | Done | QA and code review passed. Indexed search, shared-number warnings, pagination and read-only details complete. All 16 synthetic development patients indexed. Run `npm run patients:index` after new fixture imports. |
 | F12 | Secure prescription capture and storage | F09, F07 Stage A | Done | User confirmed QA and code review sign-off. Live R2 upload, integrity, recovery, permissions, pagination, request limits and private bucket settings checked. Carry physical phone capture and browser rate-limit message into F17 regression testing. Synthetic images only until F07 Stage B passes. |
 | F13 | Async OCR and review queue | F12, F07 Stage A | Done | MongoDB jobs, capped Vision processing, private originals, read-only preview, queue filters and bounded retry implemented. Live synthetic R2 and Vision test passed. Filter-independent recovery regression passed. Synthetic data only pending F07 Stage B. QA and code review passed. Repeat manual automatic-start and interrupted status refresh checks during F14 QA. |
-| F14 | Patient matching and identity resolution | F11, F13 | Not started | Name OR phone creates unverified record, neither queues; explicit matching with shared mobile, no silent merges or overwrites; authorized correction. |
+| F14 | Patient matching and identity resolution | F11, F13 | Ready for review | Explicit linking, reassignment, separate unverified creation, indexed search, identity correction and independent staff/doctor review implemented. User deferred independent QA and code review until F15. Include both F13 manual follow-ups. |
 | F15 | Prescription card association, correction and verification | F14 | Not started | Repeat card snapshots, multiple consultation entries, no date-only dedupe, independent verification, staff/doctor boundaries, reset affected verification after changes. |
 | F16 | Prescription history and secure document viewing | F15 | Not started | Prior and current cards/snapshots/consultations, originals secure, review status, empty/error states. |
 | F17 | Security, logging, backups and V1 release validation | F08–F16 | Not started | Cross-role and authorization tests, minimal access/modification logs, restored backup test, synthetic demo, approved privacy/security checks, and completion of F07 Stage B (30–50-card benchmark plus verified usage cap) before any real clinical data is processed. |
@@ -86,6 +86,12 @@ F17 covers shared staff-facing states only. Test logging, restore backups, check
 - Private hosting, storage, auth implementation, job processing and schema design pending; not blockers for M1.
 
 ## Feature update log
+
+**2026-12-25 · F14 handoff deferred** — User requested a commit before independent QA or code review. Keep F14 Ready for review. Run both reviews with F15 and repeat the two F13 browser checks during that pass.
+
+**2026-12-25 · F14** — F13 committed locally as e62a066. Reviewed ten F14 Stitch frames. Added Review identity inside app/staff/uploads, patient association, edit and verification handlers under app/api/v1, F11 staff-reviewed status, matching with shared-number pagination and explicit correction of a link. Changes use MongoDB transactions on a replica set, optimistic version checks, preserved identity history and actor/time audit events. New patients require a name or ten-digit mobile with optional +91. Creating or linking never verifies clinical content. Card workflow remains F15.
+
+Production build, typecheck, lint, git diff --check and all ten isolated tests passed without skips. scripts/identity-checks.mjs covered duplicate creates, reassignment, stale versions, missing fields, roles, search updates and fresh review after correction on a temporary replica set. No live OCR or shared database writes for F14. Next, independent code review and [combined manual QA](docs/staff-qa.md) including mobile and desktop, automatic processing on new upload and interrupted-status recovery. Manual browser checks remain open.
 
 **2026-12-25 · F13 sign-off** — User confirmed independent QA and code review passed. F13 is Done. Repeat automatic OCR on a new upload and recovery after an interrupted status fetch manually with F14. Both have integration coverage.
 

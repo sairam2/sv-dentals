@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Identity from "./identity";
 import {useSearchParams} from "next/navigation";
 import {useEffect,useState} from "react";
 import {Badges,type Status} from "./badges";
@@ -10,7 +11,7 @@ type Result={raw?:string;structured:{
   patient:Record<string,string|null>;uncertain:string[];blank:boolean;letterhead:string[];
   entries:(Fields & {medicines:Fields[]})[];
 }};
-type Detail=Receipt & Status & {attempts:number;enabled:boolean;limited:boolean;results?:Result[]};
+type Detail=Receipt & Status & {attempts:number;enabled:boolean;limited:boolean;results?:Result[];patientId:string|null;associationVersion:number};
 
 async function checked(path:string,options?:RequestInit){
   const response=await fetch(path,{cache:"no-store",...options});
@@ -45,7 +46,7 @@ function Extracted({result}:{result:Result}){
       <Values fields={entry} keys={["notes"]}/>
     </article>)}
     {raw!==undefined && <details><summary>Raw transcription</summary><pre>{raw||"No text detected"}</pre></details>}
-    <p>Read-only preview · Patient matching and clinical verification are separate steps.</p>
+    <p>Read-only preview · Clinical verification is a separate step.</p>
   </div>;
 }
 
@@ -76,7 +77,8 @@ function Original({src,page}:{src:string;page:number}){
   </div>;
 }
 
-export default function Review({id,allowed}:{id:string;allowed:boolean}){
+export default function Review({id,allowed,edit,doctor}:{id:string;allowed:boolean;edit:boolean;doctor:boolean}){
+  const [matching,match]=useState(false);
   const base="/api/v1/uploads/"+id;
   const filter=useSearchParams().get("filter");
   const back="/staff/uploads"+(filter?"?filter="+encodeURIComponent(filter):"")+"#"+id;
@@ -122,6 +124,11 @@ export default function Review({id,allowed}:{id:string;allowed:boolean}){
   const failed=item?.processingStatus==="failed";
   const reading=item?.processingStatus==="processing";
   const result=item?.results?.[page-1];
+  if(matching && edit && item) return <Identity id={id} back={back} doctor={doctor}
+    current={item.patientId} version={item.associationVersion} machine={result?.structured.patient}
+    count={item.pageCount} page={page} select={select}
+    original={<Original key={page} page={page} src={base+"/original?page="+page}/>}
+    close={()=>{match(false);setItem(undefined);reload(version+1);}}/>;
   return <>
     <Link href={back} prefetch={false}>← Back to uploads</Link>
     {error?<section role="alert"><h2>{error}</h2><button onClick={()=>{setError("");reload(version+1);}}>Reload status</button></section>:
@@ -130,6 +137,8 @@ export default function Review({id,allowed}:{id:string;allowed:boolean}){
         <h2>{failed?"Failure and recovery":result?"Review extracted text":"Processing status"}</h2>
         <p>{pageLabel(item.pageCount)} · {item.uploadedBy} · {uploadTime(item.createdAt)}</p>
         <Badges row={item}/>
+        {item.patientId && <p>Linked to <Link prefetch={false} href={"/staff/patients/"+item.patientId}>{item.patientId}</Link></p>}
+        {edit && <button onClick={()=>match(true)}>Review identity</button>}
         {reading && item.enabled?<><progress aria-label="Reading prescription"/><p>You can leave this screen. Processing will continue.</p></>:
           !result && <>
             {failed && <p>Your original is saved. You do not need to upload it again.</p>}

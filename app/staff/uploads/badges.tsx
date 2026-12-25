@@ -5,6 +5,7 @@ export function Badges({row}:{row:Status}){
     <span className={row.processingStatus==="failed"?"failed":""}>{row.processingStatus==="failed"?"Text extraction failed":
       row.processingStatus==="completed"?"Extraction completed":row.processingStatus==="processing"?"Reading prescription":"Waiting to process"}</span>
     {row.associationStatus==="needs_identification" && <span className="identify">Needs identification</span>}
+    {row.associationStatus==="linked" && <span>Patient linked</span>}
     {row.reviewStatus==="pending" && <span className="review">Pending review</span>}
   </div>;
 }

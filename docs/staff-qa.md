@@ -1,3 +1,14 @@
+# F14 patient matching and identity resolution
+
+Use synthetic fixtures and an isolated MongoDB replica set or Atlas development database. Patient creation and linking require transactions. The automated harness starts its own temporary single-node replica set. The F14 workflow opens from Uploads → View status or Review extracted text → Review identity. Complete the two F13 checks below in the same browser session.
+
+1. Check 390 px mobile and 1440 px desktop. Inspect page selection, zoom, hide/show original and working values retained across pages. Test keyboard navigation, cancel with unsaved edits and return to a filtered list.
+2. Compare with synthetic F11 fixtures. Search 00000 00000 and check PT-1042, PT-1043 and PT-1044 separately. Search Mira and check PT-1071 as well. No patient should be selected automatically. Use 1111111111 to test Show more matches. Search by ID or email without changing the working identity.
+3. Confirm a link with missing email and verify the stored patient still has its original email and verification status. Inspect the dashboard and Needs identification queue. The upload should leave that filter and retain its clinical status. Correct a wrong link with explicit confirmation. Check that only the selected upload moves.
+4. Create separate name-only and phone-only patients, including a shared number. Check that the generated IDs are distinct and unverified. With email alone, keep the upload in Needs identification. Try two simultaneous submissions of the same upload and confirm one result. Check Reload and compare after concurrent edits.
+5. Check View only has no matching or edit actions. Scan and Admin-level edit can resolve, correct and staff-review identity. Only a doctor can doctor-verify. Correct a verified name or phone, confirm fresh identity review is needed and search by the new value. Confirm prescription review and the original have not changed.
+6. Interrupt a save and try Retry. Confirm no duplicate creation, test revoked sessions and inspect audit metadata in the isolated database. The independent card and clinical review workflow belongs to F15.
+
 # F13 manual follow-up during F14 QA
 
 Start the F14 journey with a newly confirmed synthetic upload. Check that OCR starts automatically without pressing Start extraction. Interrupt the status fetch, restore connectivity and choose Reload status. Confirm the original reference, page count and one processing attempt, then continue into Review identity. Use simulated services unless a live test has been authorized.
@@ -9,7 +20,7 @@ For the recovery regression, use simulated storage and Vision. Seed two unclaime
 Use synthetic data only. F07 Stage B is still required before any real prescription. For a local run use the staff setup below and [private R2 setup](cloudflare-r2.md).
 
 - Live extraction defaults off. Use `npm run dev` and open /staff/uploads. A new confirmed upload should show Original saved and Waiting to process. Its private original should open without Vision.
-- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect nine passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
+- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect ten passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
 - Only for a separately authorized live synthetic test, configure Google Application Default Credentials on the server and set `OCR_ENABLED=true` and `OCR_MONTHLY_PAGE_LIMIT=1` in .env.local before restarting. Use a fresh, isolated database with no outstanding jobs. Use scripts/fixtures/vision-synthetic-card.png. Restore disabled mode and restart afterwards. Each attempted page can incur charges. The server counts reservations by UTC month per database, including provider errors. It accepts lower integer limits up to 500. Other databases, standalone smoke scripts and direct Google calls are outside this counter.
 
 ## Manual checks

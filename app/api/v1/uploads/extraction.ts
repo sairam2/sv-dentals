@@ -52,7 +52,7 @@ export async function extraction(request:Request,{params}:Context,original=false
     if(!original) await expireJobs(db,id);
     const item=await db.collection("uploadSnapshots").findOne({uploadId:id,storageStatus:"uploaded"},
       {projection:original?{pages:1,bucket:1}:{createdAt:1,uploadedBy:1,pageCount:1,attempts:1,
-        processingStatus:1,associationStatus:1,reviewStatus:1,queuedAt:1,
+        processingStatus:1,associationStatus:1,reviewStatus:1,queuedAt:1,patientId:1,associationVersion:1,
         ...(!write?{"results.structured":1,...(raw?{"results.raw":1}:{})}:{})}});
     if(!item) return reply(404);
     const actor=new ObjectId(user.id);
@@ -82,6 +82,7 @@ export async function extraction(request:Request,{params}:Context,original=false
     if(completed) await db.collection("auditEvents").insertOne({...audit,action:raw?"ocr.raw.read":"ocr.preview.read"});
     return reply(200,{createdAt,uploadedBy,pageCount,processingStatus,associationStatus,reviewStatus,
       attempts,enabled:!!limit,limited:!!limit && !completed && !await remaining(db,limit),
+      patientId:item.patientId??null,associationVersion:item.associationVersion??0,
       results:completed?item.results:undefined});
   }catch{return reply(503);}
 }

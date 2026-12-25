@@ -22,7 +22,7 @@ const validId=/^UP-[A-F0-9]{16}$/;
 const maxJsonBytes=4096;
 
 // Enforce the limit on bytes delivered by the stream, including chunked requests.
-async function readManifest(request:Request){
+export async function readManifest(request:Request){
   if(request.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json" ||
     !request.body) return {status:400} as const;
   const reader=request.body.getReader();

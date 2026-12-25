@@ -6,16 +6,17 @@ import { patientPage, patientSearchIndex } from "@/app/staff/patient-search.mjs"
 import { database } from "@/app/staff/store.mjs";
 
 const pageSize = 10;
-const projection = {patientId:1,name:1,phone:1,normalizedPhone:1,email:1,verificationStatus:1};
+export const projection = {patientId:1,name:1,phone:1,normalizedPhone:1,email:1,verificationStatus:1,identityVersion:1};
 const reply = (status:number, body:unknown=null) => Response.json(body,{
   status, headers:{"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"}
 });
 
-function identity(row:Document) {
+export function identity(row:Document) {
   return {
     patientId:row.patientId, name:row.name?.trim() || null,
     phone:row.phone?.trim() || row.normalizedPhone || null, email:row.email?.trim() || null,
-    verificationStatus:row.verificationStatus==="verified" ? "verified" : "unverified"
+    identityVersion:row.identityVersion??0,
+    verificationStatus:["verified","staff_reviewed"].includes(row.verificationStatus)?row.verificationStatus:"unverified"
   };
 }
 

@@ -19,6 +19,6 @@ export default async function UploadScreen({capture=false,id}:{capture?:boolean;
   if(!can(user,"read") || (capture && !allowed)) redirect("/staff/denied");
   const requests=can(user,"manageStaff")?await staffTotals(await database()).then(c=>c.pending??0).catch(()=>null):null;
   return <Workspace uploads user={user} requests={requests} title={id?"Prescription upload":<UploadHeading/>} description={id||<UploadHeading description/>}>
-    <div className="upload-screen">{id?<Review key={id} id={id} allowed={allowed}/>:capture?<Capture actor={user.id}/>:<Queue actor={user.id} allowed={allowed}/>}</div>
+    <div className="upload-screen">{id?<Review key={id} id={id} allowed={allowed} edit={can(user,"editIdentity")} doctor={can(user,"verify")}/>:capture?<Capture actor={user.id}/>:<Queue actor={user.id} allowed={allowed}/>}</div>
   </Workspace>;
 }

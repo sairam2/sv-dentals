@@ -6,7 +6,7 @@ import { useSearch } from "./search-memory";
 
 type Patient={
   patientId:string; name:string|null; phone:string|null; email:string|null;
-  verificationStatus:"verified"|"unverified";
+  verificationStatus:"verified"|"staff_reviewed"|"unverified";
 };
 type Page={items:Patient[];pageSize:number;nextCursor:string|null};
 
@@ -51,7 +51,7 @@ function RecordRequest<T>({path,query,children}:{path:string;query?:string;child
 
 function Badge({patient}:{patient:Patient}) {
   return <span className={"identity-badge "+patient.verificationStatus}>
-    {patient.verificationStatus==="verified"?"Verified":"Unverified"}</span>;
+    {patient.verificationStatus==="verified"?"Verified":patient.verificationStatus==="staff_reviewed"?"Staff-reviewed":"Unverified"}</span>;
 }
 
 function Results({page,actor,edit}:{page:Page;actor:string;edit:()=>void}) {

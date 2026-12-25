@@ -1,5 +1,6 @@
 // Run after npm run build. Set F09_MONGOD to a local mongod executable.
 import test from "node:test";
+import {checkIdentity} from "./identity-checks.mjs";
 import {fakeStorage,checkUploads} from "./upload-checks.mjs";
 import fixtures from "./fixtures/f11-patients.json" with {type:"json"};
 import { indexMissingPatients, patientPage, patientSearchIndex } from "../app/staff/patient-search.mjs";
@@ -33,7 +34,7 @@ test("permission boundaries",()=>{
 test("doctor decisions, concurrency and session revocation",{skip:!process.env.F09_MONGOD},async t=>{
   const dir=await mkdtemp(join(tmpdir(),"staff-qa-"));
   const children=[];
-  const client=new MongoClient("mongodb://127.0.0.1:43871",{serverSelectionTimeoutMS:8000});
+  const client=new MongoClient("mongodb://127.0.0.1:43871/?directConnection=true",{serverSelectionTimeoutMS:8000});
   t.after(async()=>{
     await client.close();
     for(const child of children.reverse()){
@@ -49,9 +50,14 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
     children.push(child);
     return child;
   }
-  const dbServer=launch(process.env.F09_MONGOD,["--port","43871","--bind_ip","127.0.0.1","--dbpath",dir]);
+  const dbServer=launch(process.env.F09_MONGOD,["--port","43871","--bind_ip","127.0.0.1","--dbpath",dir,"--replSet","staffQA"]);
   await client.connect();
   assert.equal(dbServer.exitCode,null);
+  await client.db("admin").command({replSetInitiate:{_id:"staffQA",members:[{_id:0,host:"127.0.0.1:43871"}]}});
+  for(let i=0;i<60;i++){
+    if((await client.db("admin").command({hello:1})).isWritablePrimary) break;
+    await delay(100);
+  }
   const db=client.db(new URL(uri).pathname.slice(1));
   const storage=await fakeStorage(t);
   const server=launch(process.execPath,["--import","./scripts/fixtures/r2-test-transport.mjs","node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","43872"],
@@ -225,7 +231,7 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
     const detail=await get(view,url);
     assert.match(detail.headers.get("cache-control"),/no-store/);
     assert.deepEqual(await detail.json(),{patientId:"PT-1042",name:"Mira Sample",phone:"0000000000",
-      email:"mira@example.invalid",verificationStatus:"verified"});
+      email:"mira@example.invalid",verificationStatus:"verified",identityVersion:0});
     assert.equal((await get(a,patientApi+"/missing")).status,404);
     const events=await db.collection("auditEvents").find({action:{$in:["patient.search","patient.read"]}}).toArray();
     assert.ok(events.some(e=>e.action==="patient.read" && e.actor.equals(target)));
@@ -257,6 +263,15 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
     const next=await patientPage(patients,"page fixture",first[9]._id,{_id:1}).limit(11).explain("executionStats");
     assert.equal(next.executionStats.nReturned,2);
     assert.equal(next.executionStats.totalDocsExamined,2);
+  });
+  await t.test("F14 matching, correction and identity review",async()=>{
+    async function staff(permission){
+      const user=await add("f14"+permission,"receptionist");
+      await users.updateOne({_id:user},{$set:{permission}});
+      return login(user);
+    }
+    await checkIdentity({db,origin,get,doctor:await login(first),view:await staff("view"),
+      scan:await staff("scan"),admin:await staff("admin"),revoked:fresh});
   });
   await t.test("concurrent totals refreshes share one count across clients",async()=>{
     const peer=new MongoClient(uri);

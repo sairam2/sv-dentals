@@ -41,6 +41,39 @@
 .ocr-summary .status-group,.ocr-summary progress,.ocr-fields h3,.ocr-fields details {margin:18px 0}
 .ocr-summary .upload-actions {max-width:460px;margin-bottom:0;text-align:center}
 .ocr-tabs {display:none}
+.identity-review {grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+.identity-review .id-paper {position:sticky;top:10px}
+.identity-review .id-paper [hidden] {display:none}
+.identity-review .id-panel h2 {scroll-margin-top:18px}
+.identity-review .id-panel h2:focus {outline-offset:4px}
+.identity-review .ocr-original {position:static}
+.identity-review .id-paper .upload-actions {text-align:center;margin:12px 0}
+.identity-review .id-panel fieldset {padding:0;border:none;min-width:0;margin:0}
+.id-panel h3 {margin:22px 0 6px;font-size:1rem}
+.id-panel dl {margin:12px 0}
+.id-panel dl>div {display:grid;grid-template-columns:40% 1fr;gap:8px;padding:10px;border-bottom:1px solid var(--line)}
+.id-panel dd {font-weight:600;margin:0}
+.id-panel .different,.id-panel .id-note {background:#fff3dc;color:#714516;border-radius:10px}
+.id-panel .id-note {display:block;margin:14px 0;padding:14px}
+.id-panel label {display:block;margin-top:14px;font-weight:600}
+.staff .id-panel input:not([type=radio],[type=checkbox]) {display:block;margin-top:6px;width:100%;padding:12px;border:1px solid #a8beb3;border-radius:10px;background:white;font-size:1rem;min-height:46px}
+.staff .id-panel :is(input[type=radio],input[type=checkbox]) {accent-color:var(--green);width:20px;height:20px;min-width:20px;vertical-align:middle;margin:0 8px 0 0}
+.id-card {border-radius:14px;border:1px solid #c9dacf;padding:16px;margin:12px 0}
+.id-card strong,.id-card small {display:block}
+.id-card[data-selected=true] {background:#edf8f2;border-color:var(--green)}
+.id-panel .id-card label {display:flex;align-items:center;margin:0;cursor:pointer}
+.id-panel .id-card p {font-weight:400}
+.id-status {display:inline-block;font-size:.82rem;background:#e5efea;color:var(--green);padding:5px 10px;border-radius:20px;margin-top:8px}
+.id-panel summary,.id-panel a {display:flex;align-items:center;min-height:44px;cursor:pointer;color:var(--green)}
+.id-panel fieldset>button {margin:6px}
+.id-panel [role=alert] {padding:12px;background:#fff0ea;color:#862827}
+.id-panel [role=alert] button {display:block;margin-top:12px}
+@media(max-width:1040px){
+  .identity-review .id-paper {position:static}
+  .staff .identity-review section {padding:14px}
+  .staff .identity-review .id-paper button {padding:8px;font-size:.84rem}
+  .identity-review .page-preview:not(.magnified) img {height:24svh}
+}
 .ocr-review>* {min-width:0}
 .ocr-original {position:sticky;top:12px}
 .ocr-fields dl {margin:0}
