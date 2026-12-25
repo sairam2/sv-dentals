@@ -1,4 +1,5 @@
 "use client";
+import {denied} from "../access-loss";
 import { useEffect, useRef, useState } from "react";
 import { decisions, levels, states, type Decision, type Level, type Staff, type Status } from "../access";
 
@@ -20,8 +21,7 @@ function date(text:string){
   return new Date(text).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})+" IST";
 }
 function checkAuth(response:Response){
-  if (response.status===401 || response.status===403) {
-    location.replace(response.status===401?"/staff/expired":"/staff/denied");
+  if(denied(response)){
     return false;
   }
   return true;

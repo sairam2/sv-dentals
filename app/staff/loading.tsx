@@ -1,3 +1,5 @@
 export default function Loading(){
-  return <section role="status"><h1>Checking your session</h1><p>Verifying staff access…</p></section>;
+  return <section className="recovery" role="status" aria-busy="true">
+    <h1>Checking access…</h1><div className="access-skeleton" aria-hidden="true"/>
+  </section>;
 }

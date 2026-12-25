@@ -38,7 +38,7 @@ function Original({url,zoom,label}:{url:string;zoom:number;label:string}){
     else privateRead(url,controller.signal).then(r=>r.blob()).then(blob=>{
       if(controller.signal.aborted)return;
       objectUrl=URL.createObjectURL(blob);setImage(objectUrl);
-    }).catch(()=>{if(!controller.signal.aborted)fail("Original unavailable. Check your connection and retry.");});
+    }).catch(e=>{if(!controller.signal.aborted)fail(e.message==="unavailable"?"Record unavailable. Check your access or return to history.":"Unable to load the image. Check your connection and retry.");});
     return ()=>{
       window.removeEventListener("offline",offline);controller.abort();
       if(objectUrl)URL.revokeObjectURL(objectUrl);
@@ -63,7 +63,10 @@ export function Viewer({patient,card,base,initial,copies,more,close}:{patient:st
     const dialog=ref.current!;
     const trigger=document.activeElement;
     dialog.showModal();
+    function pause(){dialog.dispatchEvent(new Event("cancel",{cancelable:true}));}
+    window.addEventListener("staff-access-paused",pause);
     return ()=>{
+      window.removeEventListener("staff-access-paused",pause);
       dialog.close();
       if(trigger instanceof HTMLElement && trigger.isConnected)trigger.focus({preventScroll:true});
     };

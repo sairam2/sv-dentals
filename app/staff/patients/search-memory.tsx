@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Icon from "../dashboard/dashboard-icon";
 
@@ -9,6 +9,11 @@ const Context=createContext<{search:Search|null; save:(value:Search|null)=>void}
 // Never persist contact details in URLs, local storage or navigation history.
 export function SearchMemory({children}:{children:React.ReactNode}) {
   const [search,save]=useState<Search|null>(null);
+  useEffect(()=>{
+    const clear=()=>save(null);
+    window.addEventListener("staff-access-ended",clear);
+    return ()=>window.removeEventListener("staff-access-ended",clear);
+  },[]);
   const path=usePathname();
   const [previous,setPrevious]=useState(path);
   if (previous!==path) {

@@ -180,7 +180,7 @@ Exact ordering, idempotency retention, reconciliation frequency, safe orphan del
 - POC database contains synthetic data only. Free-tier capacity, support, backup/restore and security characteristics must be reviewed before any production patient data is considered.
 - Encryption in transit and at rest must be configured and verified for each provider; region/residency selection is unresolved.
 - Define retention, correction/deletion, legal hold, patient request and backup expiry with the clinic before live data. No retention period is invented here.
-- Backups and a restore test are required before V1 live patient data. Backup provider, frequency, recovery point/time objectives and restore responsibility remain open.
+- V2-04 covers backups and a restore test before real patient data is used. Backup provider, frequency, recovery point/time objectives and restore responsibility remain open.
 - Add only minimum audit/modification data required by V1; the full audit dashboard/history comparison is deferred.
 - Measure record and OCR response sizes. Do not store image binaries in Atlas; decide whether large raw OCR responses are embedded or held as restricted objects.
 

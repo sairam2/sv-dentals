@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
+import {UploadWait,OfflineDraft} from "./upload-recovery";
 import Icon from "../dashboard/dashboard-icon";
 import {formats,maxBytes,maxPages,pageLabel,uploadTime} from "./shared";
 import {useTransfers} from "./transfers";
@@ -32,12 +33,13 @@ function Outcome({actor}:{actor:string}){
   </section>;
   return <section className="transfer-panel">
     <h2 aria-live="polite">{job.step}</h2>
-    <p>{error||"Keep this screen open until the upload is confirmed."}</p>
+    {!job.retryAt && <p role={error?"alert":"status"}>{error||"Keep this screen open until the upload is confirmed."}</p>}
+    <OfflineDraft count={files.length-saved.length}/>
     <progress aria-label="Pages saved" max={files.length} value={job.step.startsWith("Confirming")?undefined:saved.length}/>
     <p>{saved.length} of {files.length} saved</p>
     <ul>{files.map((_,i)=><li key={i}>Page {i+1}<strong>{saved.includes(i)?"Saved":error?"Interrupted":i===saved.length?job.step:"Waiting"}</strong></li>)}</ul>
     <div className="upload-actions">
-      {error && !job.replacePage && <button onClick={()=>start(actor,files,job.key)}>Retry upload</button>}
+      {error && !job.replacePage && <UploadWait key={job.key} until={job.retryAt} retry={()=>start(actor,files,job.key)}/>}
       {job.replacePage && <button onClick={()=>{
         edit({actor,files,index:Math.max(0,files.findIndex((_,i)=>!saved.includes(i)))});
         clear();
@@ -113,10 +115,11 @@ function Draft({actor}:{actor:string}){
     </dialog>
     <dialog className="upload-dialog" ref={discard}>
       <h2>Discard captured pages?</h2><p>These pages have not been uploaded yet.</p>
-      <div className="upload-actions"><button onClick={()=>discard.current?.close()}>Keep editing</button>
-        <button className="secondary" onClick={()=>{discard.current?.close();edit(null);setOptions("add");notice("");}}>Discard</button></div>
+      <div className="upload-actions"><button onClick={()=>discard.current?.close()}>Stay</button>
+        <button className="secondary" onClick={()=>{discard.current?.close();edit(null);setOptions("add");notice("");}}>Discard changes</button></div>
     </dialog>
     {!current && <Link href="/staff/dashboard">← Back to dashboard</Link>}
+    <OfflineDraft count={files.length}/>
     {message && <p className="upload-error" role="alert">{message}</p>}
     {busy && <p role="status">Checking images…</p>}
     {!current ? <section className="upload-drop" onDragOver={e=>e.preventDefault()}

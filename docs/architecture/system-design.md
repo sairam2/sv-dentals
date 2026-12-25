@@ -21,7 +21,7 @@ In scope:
 - Public clinic portfolio without database or staff login.
 - Private staff application with individual doctor accounts, approved receptionist accounts, server-side RBAC and session revocation.
 - Patient search, prescription upload, patient/card association, consultation history, correction and independent verification workflows.
-- Baseline security/modification logging, private image access, backup and operational considerations required for V1.
+- Baseline security/modification logging, private image access and operational considerations required for V1.
 - One synthetic image end-to-end smoke test, followed by a 30–50-card synthetic benchmark before F07 can be considered complete.
 
 Out of scope for this draft:
@@ -80,7 +80,7 @@ The system design covers these V1 product domains. Detailed REST contracts and p
 4. **Prescription capture and processing:** authorized camera/file upload; private immutable source snapshots; upload actor/time; asynchronous processing in production V1; failure and retry; raw OCR retained separately from validated/editable extraction.
 5. **Association and history:** explicit patient matching and physical-card association; multiple snapshots per card; multiple dated consultations per snapshot; no silent identity merge or date-only visit deduplication.
 6. **Correction and verification:** identity and clinical review are separate; receptionists’ staff review is not doctor verification; material changes invalidate the affected current verification state while preserving review metadata.
-7. **Security and operations:** private image authorization on every access; minimum access/modification logs; no medical content in general logs; usage cap; backups and restore validation before live V1 records.
+7. **Security and operations:** private image authorization on every access; minimum access/modification logs; no medical content in general logs; usage cap; V2-04 covers backups and restore validation before real patient data.
 
 The public portfolio remains deployable independently. Private domains share the staff identity and authorization boundary; the API design defines its route-level enforcement, and the database design defines persistent state and audit structures.
 
@@ -172,7 +172,7 @@ These are intentionally not decided in this document:
 - Retry policy and when to replace synchronous processing with a queue.
 - Production V1 durable asynchronous processor/queue choice and how it is triggered after an R2 upload.
 - Deployment regions, network paths and operational ownership across Vercel, Atlas, R2 and Google Cloud.
-- V1 backup schedule, restore target and privacy/retention/deletion policy approval.
+- Privacy, retention and deletion policy approval. Backup scheduling and restore targets move to V2-04.
 
 ## 12. Review outcome
 

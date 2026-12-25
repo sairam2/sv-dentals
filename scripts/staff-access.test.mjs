@@ -3,6 +3,7 @@ import test from "node:test";
 import {checkIdentity} from "./identity-checks.mjs";
 import {checkCards} from "./card-checks.mjs";
 import {checkHistory} from "./history-checks.mjs";
+import {checkRecovery} from "./recovery-checks.mjs";
 import {fakeStorage,checkUploads} from "./upload-checks.mjs";
 import fixtures from "./fixtures/f11-patients.json" with {type:"json"};
 import { indexMissingPatients, patientPage, patientSearchIndex } from "../app/staff/patient-search.mjs";
@@ -288,6 +289,11 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
     }
     await checkHistory({db,get,doctor:await login(first),view:await token("view"),
       scan:await token("scan"),admin:await token("admin"),revoked:fresh});
+  });
+  await t.test("F17 session notices and actor-scoped recovery receipts",async()=>{
+    const admin=await users.findOne({name:"f14admin"});
+    await checkRecovery({db,get,origin,doctor:await login(first),admin:await login(admin._id),
+      view:await login(target,6),revoked:fresh});
   });
   await t.test("concurrent totals refreshes share one count across clients",async()=>{
     const peer=new MongoClient(uri);

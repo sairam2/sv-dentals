@@ -1,8 +1,10 @@
 "use client";
+import {denied} from "../access-loss";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {type Receipt,pageLabel,uploadTime} from "./shared";
 import {useTransfers} from "./transfers";
+import {UploadWait} from "./upload-recovery";
 import Icon from "../dashboard/dashboard-icon";
 
 import {useSearchParams} from "next/navigation";
@@ -29,7 +31,7 @@ export default function Queue({actor,allowed}:{actor:string;allowed:boolean}){
       if(cursor) query.set("cursor",cursor);
       const res=await fetch("/api/v1/uploads?"+query,
         {cache:"no-store",signal:controller.signal});
-      if(res.status===401 || res.status===403) return location.replace(res.status===401?"/staff/expired":"/staff/denied");
+      if(denied(res))return;
       if(!res.ok) throw Error();
       const listing=await res.json();
       if(controller.signal.aborted) return;
@@ -48,10 +50,10 @@ export default function Queue({actor,allowed}:{actor:string;allowed:boolean}){
     {allowed && <Link className="upload-link" href="/staff/uploads/new" prefetch={false} onNavigate={()=>{if(job?.receipt)clear();}}>
       <Icon name="camera"/>{live?"View active transfer":draft?.actor===actor?"Review draft":"Capture prescription"}</Link>}
     {live && <section><div className="upload-row"><div>
-      <h2>{live.error?"Upload interrupted":"Uploading"}</h2>
+      <h2>{live.step}</h2>
       <p>{live.uploadId} · {pageLabel(live.files.length)} · Active session transfer</p>
-      <p>{live.error||live.step}</p></div>
-      {live.error && !live.replacePage && <button onClick={()=>start(actor,live.files,live.key)}>Retry upload</button>}
+      {live.error && !live.retryAt && <p role="alert">{live.error}</p>}</div>
+      {live.error && !live.replacePage && <UploadWait key={live.key} until={live.retryAt} retry={()=>start(actor,live.files,live.key)}/>}
     </div></section>}
     {!allowed && <p>View only · You can inspect originals and extracted fields.</p>}
     <div><nav className="queue-filters" aria-label="Filter uploads">

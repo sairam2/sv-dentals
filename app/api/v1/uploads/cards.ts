@@ -1,4 +1,5 @@
 import "server-only";
+import {saveMarker} from "../save-marker";
 import {ObjectId,type Db,type ClientSession,type Document} from "mongodb";
 import {session} from "@/app/staff/auth";
 import {can} from "@/app/staff/access";
@@ -105,7 +106,7 @@ async function workspace(db:Db,id:string,actor:ObjectId,cursor:string|null){
     next:page.length>20?rows[19]._id.toString():null};
 }
 
-async function mutate(db:Db,tx:ClientSession,id:string,user:Actor,input:Document){
+async function mutate(db:Db,tx:ClientSession,id:string,user:Actor,input:Document,marker:Document){
   const {upload,patient,card,sources}=await context(db,id,tx);
   const {patientId}=patient;
   const {action,revision,associationVersion,cardRevision}=input;
@@ -115,7 +116,7 @@ async function mutate(db:Db,tx:ClientSession,id:string,user:Actor,input:Document
   const cards=db.collection("prescriptionCards"),visits=db.collection("consultations"),uploads=db.collection("uploadSnapshots");
   const actor=new ObjectId(user.id),at=new Date();
   const event={actor,at,role:user.role,action:"card."+action};
-  const audit={...event,uploads:[upload._id],patients:[patient._id]};
+  const audit={...event,...marker,uploads:[upload._id],patients:[patient._id]};
   const delta:Document={updatedAt:at,clinicalVersion:revision+1};
   let cardId=card?.cardId;
   if(action==="attach"){
@@ -216,13 +217,15 @@ export async function cardRequest(request:Request,id:string){
       const history=params.get("history"),cursor=params.get("cursor"),actor=new ObjectId(user.id);
       return reply(200,history?await reviewHistory(db,id,actor,history,cursor):await workspace(db,id,actor,cursor));
     }
+    const marker=saveMarker(request);
+    check(marker,400);
     const body=await readManifest(request,131072);
     if(body.status!==200) return reply(body.status);
     const input=body.input;
     check(input?.confirmed===true && ["attach","reconcile","correct","review","verify"].includes(input.action),400);
     check(can(user,input.action==="attach"?"editIdentity":input.action==="verify"?"verify":
       input.action==="review"?"reviewClinical":"editClinical"),403);
-    const result=await db.client.withSession(tx=>tx.withTransaction(()=>mutate(db,tx,id,user,input),
+    const result=await db.client.withSession(tx=>tx.withTransaction(()=>mutate(db,tx,id,user,input,marker),
       {readConcern:{level:"snapshot"},writeConcern:{w:"majority"}}));
     await invalidateTotals(db,"uploads");
     return reply(200,result);

@@ -1,3 +1,50 @@
+# F17 staff security, session and recovery QA
+
+Start from F16 commit `0cc75fa` with the uncommitted F17 files present. Use only synthetic accounts, documents and patients in an isolated database. Simulate storage and OCR failures. Keep live Vision off. Do not edit shared credentials or use real patient data. Use [the F17 brief](stitch/security-session-and-recovery-states-prompt.md) and only F17 design frames.
+
+## Automated baseline
+
+Run from a clean local copy with dependencies installed and a local MongoDB executable available. The existing harness starts a temporary database and a production HTTP server. Verify that the suite actually runs with no skipped tests.
+
+```powershell
+npm run lint
+npm run build
+npm run typecheck
+$env:F09_MONGOD = (Get-Command mongod.exe -ErrorAction Stop).Source
+node --test scripts/staff-access.test.mjs scripts/recovery-controls.test.mjs
+git diff --check
+```
+
+If mongod is outside PATH, set F09_MONGOD to its full executable path instead. Expect 17 passes across both files. Run the following browser checks separately using the synthetic staff environment.
+
+## Review fixes to retest
+
+- Disconnect with a private record open and a session check in flight. Deliver its late successful response. The workspace must remain hidden. Revoke the account elsewhere, reconnect and verify no brief preview. Repeat without revocation, checking that only a fresh successful validation reveals the draft.
+- Make an identity or clinical edit, switch to the original image on mobile, then use browser Back. Stay or Escape must keep the URL and draft. Repeat Back and choose Discard. Verify a single navigation to the intended previous page. Repeat after saving, with no prompt.
+- Delay a write past timeout, return a negative receipt, then let the original commit before retry. The same save ID must recover the success after a 409. Simulate a status outage after that 409 and retry the check. With no matching receipt, expect Reload and compare.
+
+## Browser checklist
+
+1. **Role boundaries** — Exercise Doctor, Admin-level edit, Scan / limited edit and View only at 390 and 1440 px. Directly open /staff/users as a receptionist and /staff/uploads/new as View only. Verify safe destinations Back to dashboard and View uploads. Repeat without cookies and with a revoked session. Check that no private navigation or record appears during loading.
+2. **Session loss** — With two independent sessions, open patient search, the private viewer, an identity draft and a capture draft in turn. In the second session change or disable the first account. Trigger focus or a protected request and also check the periodic session check. Test expiry using a short-lived synthetic session. Confirm the correct notice, closed dialogs, cleared previews and drafts, no discard prompt blocking sign-in, and no previous patient on browser Back or after signing in as someone else. Confirm revoked API calls fail immediately.
+3. **Service failure** — Simulate a timeout or 503 on /api/v1/session while the viewer is open. Confirm the workspace disappears and keyboard focus cannot enter it. Retry once with the outage continuing, then restore the service and retry. Repeat with a revoked account before retry. Check manual recovery without repeated requests while paused.
+4. **Records and documents** — In history and upload review simulate a temporary image failure, a missing or reassigned source, and access loss. Verify distinct messages, authorized Retry, safe navigation, no stale image, raw error, object key or signed link displayed. Repeat the F16 checklist below.
+5. **Interrupted uploads** — On a physical phone capture synthetic pages. Go offline before sending and during transfer. Confirm private content is hidden offline. Reconnect and verify the draft in memory only after a successful session check. Drop a confirmation response after server success, then retry. Expect status checking and one receipt. Simulate a new reservation returning 429 with Retry-After, verify countdown and re-enable time, and check existing receipts remain accessible. Simulate the monthly OCR cap and confirm saved originals remain available without a second upload.
+6. **Interrupted saves** — For both identity and clinical changes, double-click Save, block the write before delivery, and separately drop only the response after a commit. Block the status check once, then restore it. Verify Check save status, manual Retry save only when unconfirmed, one committed modification and one receipt. Use two tabs to create a 409. Reload and compare before saving, checking draft preservation and correct reviewer/time in IST. Confirm only affected clinical reviews reopen.
+7. **Unsaved edits and accessibility** — Exercise Stay, Escape, Discard changes, navigation, refresh and tab close. Check first action focus, focus return, keyboard-only operation, announcements during checks and saves, 44 px touch targets, reduced motion, sticky actions and horizontal overflow. Repeat any failures after reconnecting.
+8. **Carried regressions** — Complete the earlier matching, phone-only creation, ID/email search, staff/doctor review, attached-source reassignment, sibling isolation, multiple cards and same-day visit scenarios listed in the [tracker](../project-status.md) under consolidated F13–F15 QA.
+
+Record passed, failed and untested cases separately with role, viewport, reproduction steps and sanitized evidence in project-status.md. Remove only fixtures created for this run. Backup and restore testing is deferred to V2-04. Keep the synthetic demo, privacy review and F07 benchmark separate from browser sign-off.
+
+## F17 code review handoff
+
+Review the complete working tree against `0cc75fa`. Run `git diff 0cc75fa` and `git ls-files --others --exclude-standard`. Open the untracked files separately, including save-marker.ts, save-status/route.ts, access-loss.ts, recovery.tsx, upload-recovery.tsx and recovery-checks.mjs.
+
+- Trace signed session validation, account revision, expiry and server-side role checks through staff pages, private APIs and the viewer. Check for sensitive data in responses, browser restoration, caches, previews, failure messages and logs. Inspect the guard during outages, tab changes, redirects and late responses.
+- Trace X-Save-ID from each editor into the same Mongo transaction as the mutation. Check actor isolation, access after revocation, the partial unique index, invalid IDs, concurrent replays, stale revisions, and rollback. Confirm status reads expose only a boolean and manual retry retains the original ID and revision.
+- Inspect upload cancellation, reservation idempotency, retry timing and the distinction between storage failure and OCR limits. Check keyboard handling, dialog cleanup, draft lifetime, responsive styling and coverage in scripts. Verify the history test still asserts distinct IDs, pagination and the expected date.
+- Report findings by severity with file, line, impact and reproduction steps. Identify any remaining test gaps. Leave F17 uncommitted for approval.
+
 # F16 prescription history and secure document viewing
 
 Use an isolated synthetic database. Keep the F13–F15 checks below and repeat any outstanding regressions during this pass. History is read-only. Use F14 and F15 to prepare a patient with two cards, a repeated photo showing the same visit, a same-day pair, an unknown visit date and at least one multi-page upload. Include a second patient with no cards. The automated suite simulates all external services.
@@ -10,7 +57,7 @@ Use an isolated synthetic database. Keep the F13–F15 checks below and repeat a
 
 # Combined F14 and F15 handoff
 
-Both features await independent code review and browser QA. Review F14 commit `bc21247` and the F15 commit together. Run the F13 manual follow-up and F14 checks below, then continue from a linked, completed synthetic upload. No live provider calls are required for the automated suite.
+The user confirmed F14 and F15 sign-off. Retain these cases for regression testing. Review F14 commit `bc21247` and the F15 commit together. Run the F13 manual follow-up and F14 checks below, then continue from a linked, completed synthetic upload. No live provider calls are required for the automated suite.
 
 ## F15 prescription cards, corrections and review
 
@@ -49,7 +96,7 @@ For the recovery regression, use simulated storage and Vision. Seed two unclaime
 Use synthetic data only. F07 Stage B is still required before any real prescription. For a local run use the staff setup below and [private R2 setup](cloudflare-r2.md).
 
 - Live extraction defaults off. Use `npm run dev` and open /staff/uploads. A new confirmed upload should show Original saved and Waiting to process. Its private original should open without Vision.
-- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect twelve passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
+- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect thirteen passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
 - Only for a separately authorized live synthetic test, configure Google Application Default Credentials on the server and set `OCR_ENABLED=true` and `OCR_MONTHLY_PAGE_LIMIT=1` in .env.local before restarting. Use a fresh, isolated database with no outstanding jobs. Use scripts/fixtures/vision-synthetic-card.png. Restore disabled mode and restart afterwards. Each attempted page can incur charges. The server counts reservations by UTC month per database, including provider errors. It accepts lower integer limits up to 500. Other databases, standalone smoke scripts and direct Google calls are outside this counter.
 
 ## Manual checks

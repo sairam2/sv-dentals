@@ -1,4 +1,5 @@
 import "server-only";
+import {saveMarker} from "../save-marker";
 import {ObjectId,type Db,type ClientSession,type Document} from "mongodb";
 import {session} from "@/app/staff/auth";
 import {can} from "@/app/staff/access";
@@ -32,7 +33,7 @@ async function findPatient(db:Db,tx:ClientSession,patientId:string,version:numbe
   return rows[0];
 }
 
-async function save(db:Db,tx:ClientSession,actor:ObjectId,id:string,op:Operation,input:Document){
+async function save(db:Db,tx:ClientSession,actor:ObjectId,id:string,op:Operation,input:Document,marker:Document){
   const patients=db.collection("patients");
   const uploads=db.collection<{uploadId:string;storageStatus:string;patientId?:string;associationStatus:string;
     cardId?:string;associationVersion?:number;updatedAt:Date;history:Document[];clinicalVersion?:number;
@@ -89,7 +90,7 @@ async function save(db:Db,tx:ClientSession,actor:ObjectId,id:string,op:Operation
         ...(upload.cardId?{reviewStatus:"pending"}:{})},
       ...(upload.cardId?{$unset:{cardId:"",entryLinks:"",pendingConsultations:"",unresolved:""}}:{}),
       $inc:{associationVersion:1,...(upload.cardId?{clinicalVersion:1}:{})},$push:{history:change}},options);
-    await db.collection("auditEvents").insertOne({...(upload.cardId?change:meta),uploads:[upload._id],patients:[patient._id]},options);
+    await db.collection("auditEvents").insertOne({...(upload.cardId?change:meta),...marker,uploads:[upload._id],patients:[patient._id]},options);
     return {patient:identity(patient),associationVersion:associationVersion+1};
   }
 
@@ -115,8 +116,8 @@ async function save(db:Db,tx:ClientSession,actor:ObjectId,id:string,op:Operation
   // Previous identity and review data stay in private history, outside general access logs.
   await db.collection("identityHistory").insertOne({...meta,patient:patient._id,previous,
     previousReview:patient.identityReview??null,updated:identity(updated)},options);
-  await db.collection("auditEvents").insertOne({...meta,patients:[patient._id]},options);
-  return {patient:identity(updated)};
+  await db.collection("auditEvents").insertOne({...meta,...marker,patients:[patient._id]},options);
+  return {patient:identity(updated),...(op==="review"?{reviewedAt:at}:{})};
 }
 
 export async function writeIdentity(request:Request,id:string,op:Operation){
@@ -125,6 +126,8 @@ export async function writeIdentity(request:Request,id:string,op:Operation){
     const user=await session();
     requireValue(user,401);
     requireValue(can(user,op==="review"?"reviewIdentity":"editIdentity"),403);
+    const marker=saveMarker(request);
+    requireValue(marker);
     const body=await readManifest(request);
     if(body.status!==200) return reply(body.status);
     const input=body.input;
@@ -133,8 +136,8 @@ export async function writeIdentity(request:Request,id:string,op:Operation){
     if(input.action==="verify") requireValue(can(user,"verify"),403);
     const db:Db=await database();
     const result=await db.client.withSession(tx=>tx.withTransaction(()=>
-      save(db,tx,new ObjectId(user.id),id,op,input),{readConcern:{level:"snapshot"},writeConcern:{w:"majority"}}));
+      save(db,tx,new ObjectId(user.id),id,op,input,marker),{readConcern:{level:"snapshot"},writeConcern:{w:"majority"}}));
     if(op==="associate") await invalidateTotals(db,"uploads");
-    return reply(200,result);
+    return reply(200,op==="review"?{...result,reviewedBy:user.name}:result);
   }catch(e){return reply(e instanceof Invalid?e.status:503);}
 }

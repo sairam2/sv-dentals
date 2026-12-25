@@ -19,7 +19,8 @@ Keep this list short and current. Never put credential values in this file or in
 - [ ] Select and implement durable asynchronous OCR processing for production.
 - [ ] Complete the synthetic 30–50 handwritten-card OCR benchmark and set/verify the usage cap before processing real clinical data.
 - [ ] Finish secure upload, patient matching, review, verification, and history workflows.
-- [ ] Complete security/access logging, backup/restore checks, and release QA before live records.
+- [ ] Complete security/access logging and V1 release QA.
+- [ ] V2-04 — Back up MongoDB and private R2 originals and verify an isolated restore before processing real patient data.
 - [ ] Confirm deployment region, environment secrets, and production deployment settings.
 
 Update this file when an API/provider is added, removed, or configured. Record provider names and setup status only; never record keys, tokens, passwords, or connection strings.

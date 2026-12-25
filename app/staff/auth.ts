@@ -38,7 +38,7 @@ export async function issue(user:Document) {
     secure:process.env.NODE_ENV==="production" || process.env.STAFF_ORIGIN?.startsWith("https:")});
 }
 
-export async function session(logout=false) {
+export async function session(logout=false,onChanged?:()=>void) {
   const jar = await cookies();
   const token = jar.get(cookie)?.value;
   if (!token) return null;
@@ -53,11 +53,17 @@ export async function session(logout=false) {
     return null;
   }
   const record = await db.collection("sessions").findOne({...filter,expiresAt:{$gt:new Date()}});
-  if (!record) return null;
+  if (!record) {onChanged?.();return null;}
   const user = await db.collection("users").findOne({_id:record.userId,revision:record.revision,status:"active",role:{$in:["doctor","receptionist"]}});
-  if (!user || !can({role:user.role,status:user.status,permission:user.permission},"read")) return null;
+  if (!user || !can({role:user.role,status:user.status,permission:user.permission},"read")) {onChanged?.();return null;}
   return {id:user._id.toString(),name:user.name,role:user.role,status:"active",permission:user.permission,
     expiresAt:Math.min(record.expiresAt.getTime(),verified.payload.exp!*1000)};
+}
+
+export async function sessionState(){
+  let changed=false;
+  const user=await session(false,()=>{changed=true;});
+  return {user,changed};
 }
 
 export async function signOut() {

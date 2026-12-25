@@ -1,9 +1,10 @@
+import {denied} from "../access-loss";
 import type {Receipt, Transfer} from "./shared";
 
 type Reply=Receipt|Transfer;
 export type Progress={step:string;saved:number[];uploadId?:string};
 export class UploadError extends Error {
-  constructor(message:string,readonly replacePage=false){super(message);}
+  constructor(message:string,readonly replacePage=false,readonly retryAt?:number){super(message);}
 }
 
 async function api(path:string,signal:AbortSignal,key?:string,body?:unknown):Promise<Reply>{
@@ -13,15 +14,14 @@ async function api(path:string,signal:AbortSignal,key?:string,body?:unknown):Pro
     body:key?JSON.stringify(body):undefined,
     signal:AbortSignal.any([signal,AbortSignal.timeout(45_000)])
   });
-  if(response.status===401 || response.status===403){
-    location.replace(response.status===401?"/staff/expired":"/staff/denied");
+  if(denied(response)){
     throw new UploadError("Access expired.");
   }
   const data=await response.json();
   if(response.ok) return data;
   if(response.status===429){
-    const minutes=Math.max(1,Math.ceil(Number(response.headers.get("Retry-After"))/60));
-    throw new UploadError("Upload limit reached. Keep this tab open and retry in "+minutes+(minutes===1?" minute.":" minutes."));
+    const seconds=Number(response.headers.get("Retry-After"));
+    throw new UploadError("Upload limit reached.",false,seconds>0?Date.now()+seconds*1000:undefined);
   }
   if(data?.code==="R2_NOT_CONFIGURED") throw new UploadError("Private storage is not configured. Contact your administrator.");
   if(response.status===422) throw new UploadError("This image could not be verified. Replace the page and try again.",true);

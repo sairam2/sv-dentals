@@ -51,7 +51,7 @@ No MongoDB, OCR, staff account or clinical data dependency for the public showca
 | F14 | Patient matching and identity resolution | F11, F13 | Done | Independent Chrome core-flow QA passed: shared-number choices without automatic selection, preserved email/verification, name-only creation, email-only guard, page-switching draft retention, unsaved-edit cancellation, reassignment acknowledgements and role UI. F13 follow-ups closed. See consolidated report for advanced manual gaps; user confirmed QA and code review sign-off. |
 | F15 | Prescription card association, correction and verification | F14 | Done | Independent Chrome core-flow QA passed: explicit new/existing card choice, consultation-ID linking, deferred entry resolution, unknown dates, corrections/re-review, partial doctor verification, actual staff attribution, unreadable-only review guard and role UI. Attached-upload reassignment returned the moved upload to Pending review with former card/visit retained. See consolidated report for remaining edge cases; user confirmed QA and code review sign-off. |
 | F16 | Prescription history and secure document viewing | F15 | Done | Patient cards, visit comparison, paged copies, role-aware history and private original viewer implemented. Automated checks passed. User confirmed QA and code review sign-off. Carry any remaining manual edge cases into F17. |
-| F17 | Security, logging, backups and V1 release validation | F08–F16 | Not started | Cross-role and authorization tests, minimal access/modification logs, restored backup test, synthetic demo, approved privacy/security checks, and completion of F07 Stage B (30–50-card benchmark plus verified usage cap) before any real clinical data is processed. |
+| F17 | Security, logging and V1 release validation | F08–F16 | In progress | [Staff security, session and recovery states](docs/staff-qa.md) ready for independent QA and code review. Remaining release checks include cross-role and authorization tests, minimal access/modification logs, synthetic demo, approved privacy/security checks, and completion of F07 Stage B (30–50-card benchmark plus verified usage cap) before any real clinical data is processed. |
 
 Security and logging are not postponed to F17: implement baseline controls alongside every applicable feature; F17 validates integration.
 
@@ -64,6 +64,7 @@ Security and logging are not postponed to F17: implement baseline controls along
 | V2-01 | Rich timeline, multi-location, authorized cross-location linking | V2 | Deferred |
 | V2-02 | Follow-up scheduling and configurable WhatsApp reminders | V2, dependent on reliable appointment data | Deferred |
 | V2-03 | Full audit dashboard and change comparison | V2 | Deferred |
+| V2-04 | MongoDB and private R2 backups, scheduling and isolated restore drill with integrity checks | V2, before real patient data | Deferred |
 | V3-01 | Walk-in registration and appointment/slot management | V3/4 | Deferred |
 | V3-02 | Patient portal and public appointment booking | V3/4 | Deferred |
 
@@ -77,7 +78,7 @@ The F13–F17 prompts are listed in order. See the feature rows above for curren
 4. [F16 · Prescription history and secure viewing](docs/stitch/prescription-history-and-secure-document-viewing-prompt.md)
 5. [F17 · Shared security, session and recovery states](docs/stitch/security-session-and-recovery-states-prompt.md)
 
-F17 covers shared staff-facing states only. Test logging, restore backups, check access boundaries, repeat F12 physical phone and browser limit checks, and complete F07 Stage B separately before live patient data.
+F17 covers shared staff-facing states only. Test logging, check access boundaries, repeat F12 physical phone and browser limit checks, and complete F07 Stage B separately before live patient data.
 
 ## Current dependencies / blockers
 
@@ -111,6 +112,16 @@ F17 covers shared staff-facing states only. Test logging, restore backups, check
 **Verification and cleanup:** The preceding consolidated automated pass recorded lint, typecheck, production build, diff check and all 11 isolated tests passing with no skips; lint, typecheck, build and the suite were not rerun during this browser-only pass. Final `git diff --check` and the additional database assertions above passed. Signed out, reset temporary viewport overrides, closed all three QA tabs, stopped four QA servers/proxies, removed the isolated database and requested deletion of only the two newly reserved QA object keys (including the successful new upload). Earlier development records, original synthetic R2 images, shared configuration and the enabled development receptionist account were untouched. Only this tracker was edited for this QA pass; no commit/push/deployment.
 
 ## Feature update log
+
+**2026-12-25 · F17 review fixes ready for retest** — Updated guard.tsx, recovery.tsx, recovery-controls.ts and both upload editors. Offline access now hides private content, cancels outstanding validation and requires a fresh successful check. Dirty browser history traversal uses Stay or Discard changes. A 409 on a retried write checks the original save receipt before reporting a conflict. Isolated lint, production build, typecheck and git diff --check passed. All 17 tests passed with no skips, including four simulated regressions in scripts/recovery-controls.test.mjs. Browser retesting and independent re-review remain open. See [review fixes to retest](docs/staff-qa.md#review-fixes-to-retest).
+
+**2026-12-25 · V2-04 deferred** — Moved backups and restore testing out of F17 at the user’s request. V1 staff workflows remain synthetic until backups are tested and clinical use is approved.
+
+**2026-12-25 · F17 staff screens ready for review** — F16 pushed to origin/main at `0cc75fa`. Used only the eight F17 Stitch screens. Updated app/staff access checks, session notices, private viewer recovery, capture and review states, draft warnings, reviewer feedback and upload wait times. The patient and clinical write handlers in app/api/v1 store a save ID on the existing transactional audit event. The new save-status route checks that actor's receipt before offering manual recovery. No new dependencies.
+
+**Checks** — Isolated synthetic production build, lint, typecheck, git diff --check and all 13 tests passed with no skips. scripts/recovery-checks.mjs covers session notices, permission checks and save receipts. An earlier run exposed a generated card ID sorting onto a different history page. scripts/history-checks.mjs now checks the date across both pages and retains pagination assertions. Two subsequent runs passed. No live OCR, real patient data or deployment.
+
+**Next** — Run [browser QA](docs/staff-qa.md#browser-checklist) and [code review](docs/staff-qa.md#f17-code-review-handoff) on the uncommitted changes. Include physical capture and the outstanding browser regressions recorded above. F17 remains In progress pending independent review, logging and authorization validation, synthetic demo, privacy/security sign-off and F07 Stage B before clinical use.
 
 **2026-12-25 · F14–F16 sign-off** — User confirmed completed QA and code review. F13 browser follow-ups were closed in the consolidated QA report. Marked F14 through F16 Done. Retain the report's untested edge cases for F17 regression coverage. This does not clear the F07 Stage B clinical-data gate.
 

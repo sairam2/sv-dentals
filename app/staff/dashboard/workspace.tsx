@@ -21,7 +21,7 @@ export default function Workspace({user,requests,patients=false,uploads=false,ti
   const doctor=can(user,"manageStaff");
   const role = doctor ? "Doctor" : validLevel(user.permission) ? levels[user.permission] : "Receptionist";
 
-  return <Guard id={user.id} draftExpiry={uploads||patients?user.expiresAt:undefined}><div className="dashboard">
+  return <Guard id={user.id} draftExpiry={user.expiresAt}><div className="dashboard">
     <aside>
       <div className="clinic-brand"><Icon name="clinic"/><strong>{clinicContent.name}<small>Triplicane, Chennai</small></strong></div>
       <nav aria-label="Staff navigation">

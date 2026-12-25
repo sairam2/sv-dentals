@@ -1,4 +1,5 @@
 "use client";
+import {denied} from "../access-loss";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../dashboard/dashboard-icon";
@@ -23,8 +24,7 @@ function RecordRequest<T>({path,query,children}:{path:string;query?:string;child
         headers:query?{"X-Patient-Query":encodeURIComponent(query)}:{}
       });
       if (request.signal.aborted) return;
-      if (response.status===401 || response.status===403) {
-        location.replace(response.status===401?"/staff/expired":"/staff/denied");
+      if(denied(response)){
         return;
       }
       if ([400,404,409].includes(response.status)) return setError("unavailable");
@@ -39,8 +39,8 @@ function RecordRequest<T>({path,query,children}:{path:string;query?:string;child
     load().catch(()=>{if (!request.signal.aborted) setError("connection");});
     return ()=>request.abort();
   },[path,query,attempt]);
-  if (error==="unavailable") return <section role="alert"><h2>{query?"Check your search":"Patient record unavailable"}</h2>
-    <p>{query?"Please enter a valid search.":"Return to results to choose another record."}</p></section>;
+  if (error==="unavailable") return <section role="alert"><h2>{query?"Check your search":"Record unavailable"}</h2>
+    <p>{query?"Please enter a valid search.":"This record is not available with your current access, or it could not be found."}</p></section>;
   if (error) return <section className="patient-message" role="alert">
     <h2>Unable to load {query?"search results":"patient details"}</h2>
     <p>{error==="index"?"Some patient records are not indexed yet. Ask your administrator to complete search setup, then retry.":"Check your connection and try again."}</p>

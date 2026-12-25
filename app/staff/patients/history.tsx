@@ -18,6 +18,8 @@ function Status({value}:{value:string}){
 }
 function Paging({list,label}:{list:Pick<ReturnType<typeof useHistory>,"state"|"next"|"load">;label:string}){
   if(list.state==="loading")return <p role="status">Loading {label}…</p>;
+  if(list.state==="unavailable")return <div role="alert"><h3>Record unavailable</h3>
+    <p>This record is not available with your current access, or it could not be found.</p></div>;
   if(list.state==="error")return <div role="alert">
     <p>Unable to load {label}. Check your connection and access.</p><button onClick={list.load}>Retry</button></div>;
   return list.next?<button onClick={list.load}>Show more {label}</button>:null;

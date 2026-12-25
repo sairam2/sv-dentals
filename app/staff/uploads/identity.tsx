@@ -1,4 +1,7 @@
 "use client";
+import {useDraftExit,useSave} from "../recovery";
+import {denied} from "../access-loss";
+import {uploadTime} from "./shared";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 
@@ -30,9 +33,8 @@ function Details({values,compare}:{values:Partial<Patient>|Values;compare?:Value
 
 async function api(path:string,options:RequestInit={}){
   const response=await fetch(path,{...options,cache:"no-store"});
-  if(response.status===401 || response.status===403){
-    document.querySelectorAll<HTMLElement>(".upload-screen").forEach(node=>node.hidden=true);
-    location.replace(response.status===401?"/staff/expired":"/staff/denied");
+  if(denied(response)){
+    throw Error("access");
   }
   if(!response.ok) throw Error(String(response.status));
   return response.json();
@@ -77,13 +79,8 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
   useEffect(()=>{
     panel.current?.focus();
   },[step]);
-  useEffect(()=>{
-    if(!dirty) return;
-    function warn(e:BeforeUnloadEvent){e.preventDefault();}
-    window.addEventListener("beforeunload",warn);
-    return ()=>window.removeEventListener("beforeunload",warn);
-  },[dirty]);
-  function leave(){return !busy && (!dirty || window.confirm("Discard unsaved identity changes?"));}
+  const saving=useSave(setError);
+  const {prompt,leave}=useDraftExit(dirty||saving.pending,busy||saving.busy);
   function go(next:Step){
     setStep(next);setError("");setMessage("");confirmMove(false);setDetach(false);
   }
@@ -111,13 +108,20 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
       ...(card?{detach:{...card,confirmed:detach}}:{})}:{identityVersion:linked?.identityVersion}),
       ...(step==="link"?{patientId:choice?.patientId,identityVersion:choice?.identityVersion}:{}),
       ...(step==="create"||step==="edit"?draft:{})};
-    void run(async()=>{
-      const saved=await api(path,{method:step==="edit"?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    saving.submit(async saveId=>{
+      const saved=await api(path,{signal:AbortSignal.timeout(30000),headers:{"Content-Type":"application/json","X-Save-ID":saveId},method:step==="edit"?"PATCH":"POST",body:JSON.stringify(body)});
       setLinked(saved.patient);
       if(associate){setRevision(saved.associationVersion);setCard(null);}
       markDirty(false);go("linked");setDraft(source);
-      setMessage(associate?"Linked to "+(saved.patient.name||"patient")+" · "+saved.patient.patientId+
+      setMessage(saved.reviewedAt?"Identity reviewed by "+saved.reviewedBy+" · "+uploadTime(saved.reviewedAt):
+        associate?"Linked to "+(saved.patient.name||"patient")+" · "+saved.patient.patientId+
         (card?". Choose a prescription card for this patient and review the entries again.":""):"Identity updated");
+    },async()=>{
+      const latest=await api(upload+"/extraction");
+      const patient=await api(root+"/"+latest.patientId);
+      setRevision(latest.associationVersion);setLinked(patient);setCard(latest.attachment);
+      markDirty(false);setDraft(source);go("linked");
+      setMessage("Save confirmed. Showing the latest patient details.");
     });
   }
   function refresh(){
@@ -139,8 +143,8 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
   </label>)}</div>;
   const shown=new Set<string>();
   return <>
-    <div className="upload-row"><Link href={back} prefetch={false} onNavigate={event=>{if(!leave())event.preventDefault();}}>← Back to uploads</Link>
-      <button className="secondary" disabled={busy} onClick={()=>{if(leave())close();}}>Back to prescription</button></div>
+    <div className="upload-row"><Link href={back} prefetch={false}>← Back to uploads</Link>
+      <button className="secondary" disabled={busy} onClick={()=>leave(close)}>Back to prescription</button></div>
     <div className="review-pages identity-review">
       <section className="id-paper">
         <div className="upload-row"><strong>{id}</strong><span>{linked?"Linked":"Unlinked"}</span>
@@ -160,18 +164,18 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
         <h2 tabIndex={-1} ref={panel}>{titles[step]}</h2>
         {message && <p role="status" className="id-note">{message}</p>}
         {linked && <div className="id-card"><small>Current patient</small>{summary(linked)}</div>}
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy||saving.pending}>
         {step==="compare" && <>
           <h3>Original machine-read text</h3><p>Patient line · Page {page} · Clinic letterhead excluded</p>
           {!machine && <p>No extracted fields available. Check the original before entering details.</p>}
           <Details values={source}/>
           <h3>Working identity for matching</h3>
           <p>Check each field against the original. Changing pages keeps your working details.</p>
-          {count>1 && machine && <button className="secondary" onClick={()=>{if(leave()){setDraft(source);markDirty(false);}}}>Use fields from page {page}</button>}
+          {count>1 && machine && <button className="secondary" onClick={()=>leave(()=>{setDraft(source);markDirty(false);})}>Use fields from page {page}</button>}
           {inputs}
           {!canCreate && <p>Enter a name or mobile number, or leave this upload for identification.</p>}
           <div className="upload-actions"><button onClick={()=>search()}>{canCreate?"Refresh & choose patient":"Search other patients"}</button>
-            <button className="secondary" onClick={()=>{if(leave())close();}}>{linked?"Cancel":canCreate?"Decide later":"Keep in Needs identification"}</button></div>
+            <button className="secondary" onClick={()=>leave(close)}>{linked?"Cancel":canCreate?"Decide later":"Keep in Needs identification"}</button></div>
         </>}
         {step==="choose" && <>
           <p>Check the name and patient ID. Select only after comparing the original.</p>
@@ -214,7 +218,7 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
             This upload will need a new card choice and clinical review.</label>}
           <div className="upload-actions"><button disabled={moving && (!confirmed || (!!card && !detach))} onClick={save}>{step==="link"?"Link to "+choice?.patientId:"Confirm new patient"}</button>
             <button className="secondary" onClick={()=>go("choose")}>Choose another patient</button>
-            <button className="secondary" onClick={()=>{if(leave())close();}}>Decide later</button></div>
+            <button className="secondary" onClick={()=>leave(close)}>Decide later</button></div>
         </>}
         {linked && step==="linked" && <>
           <Link href={"/staff/patients/"+linked.patientId} prefetch={false}>View patient details →</Link>
@@ -231,7 +235,7 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
         {linked && step==="edit" && <>
           {inputs}<p className="id-note">Saving changes resets identity to Unverified and requires fresh review. Prescription review stays unchanged.</p>
           <div className="upload-actions"><button disabled={!canCreate||!dirty} onClick={save}>Save identity</button>
-            <button className="secondary" onClick={()=>{if(leave()){setDraft(source);markDirty(false);go("linked");}}}>Cancel</button></div>
+            <button className="secondary" onClick={()=>leave(()=>{setDraft(source);markDirty(false);go("linked");})}>Cancel</button></div>
         </>}
         {(step==="review"||step==="verify") && linked && <>
           <p>Confirm you checked this patient’s identity. This action applies to the patient across uploads.</p>
@@ -239,11 +243,13 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
             <button className="secondary" onClick={()=>go("linked")}>Cancel</button></div>
         </>}
         </fieldset>
+        {saving.feedback}
         {busy && <p role="status">Please wait…</p>}
-        {error && <div role="alert">{error==="409"?"This record may have changed. Check the current details.":
-          error==="422"?"Check the name, ten-digit mobile and email. Enter a name or mobile number.":"Could not complete the request. Your working details were kept."}
-          {error!=="422" && <button disabled={busy} onClick={error==="409"?refresh:retry.current}>{error==="409"?"Reload and compare":"Retry"}</button>}</div>}
+        {error && <div role="alert">{error==="404"?"Record unavailable. Return to the queue.":error==="409"?"This record may have changed. Check the current details.":
+          (error==="422"||error==="400")?"Check the name, ten-digit mobile and email. Enter a name or mobile number.":"Could not complete the request. Your working details were kept."}
+          {error!=="404" && error!=="422" && error!=="400" && <button disabled={busy} onClick={error==="409"?refresh:retry.current}>{error==="409"?"Reload and compare":"Retry"}</button>}</div>}
       </section>
     </div>
+    {prompt}
   </>;
 }

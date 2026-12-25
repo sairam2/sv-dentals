@@ -16,7 +16,8 @@ export default async function UploadScreen({capture=false,id}:{capture?:boolean;
   if(user===undefined) return <section role="alert">Unable to verify access.<Retry/></section>;
   if(!user) redirect((await cookies()).has("clinic_session")?"/staff/expired":"/staff/login");
   const allowed=can(user,"upload");
-  if(!can(user,"read") || (capture && !allowed)) redirect("/staff/denied");
+  if(!can(user,"read")) redirect("/staff/denied");
+  if(capture && !allowed) redirect("/staff/upload-required");
   const requests=can(user,"manageStaff")?await staffTotals(await database()).then(c=>c.pending??0).catch(()=>null):null;
   return <Workspace uploads user={user} requests={requests} title={id?"Prescription upload":<UploadHeading/>} description={id||<UploadHeading description/>}>
     <div className="upload-screen">{id?<Review key={id} id={id} allowed={allowed} edit={can(user,"editIdentity")}

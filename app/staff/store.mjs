@@ -13,6 +13,8 @@ async function connect() {
   try {
     await db.collection("users").createIndex({email:1}, {unique:true});
     await db.collection("users").createIndex({role:1,status:1,createdAt:-1,_id:-1});
+    await db.collection("auditEvents").createIndex({actor:1,saveId:1},
+      {unique:true,partialFilterExpression:{saveId:{$type:"string"}}});
     await db.collection("uploadTransfers").createIndex({actor:1,requestKey:1},{unique:true});
     await db.collection("uploadTransfers").createIndex({uploadId:1},{unique:true});
     // Equality prefixes also support queue counts. Match the dashboard's tie-break order.

@@ -29,10 +29,12 @@ The doctors and receptionist must be able to use the private dashboard on a phon
 - Patient records created from prescriptions rather than standalone manual registration. Either name or mobile number is required to create a record; email is optional.
 - Search by name, mobile number, patient ID and optionally email; allow multiple patients to share a phone number.
 - Prescription card history, including multiple dated consultation entries on the same physical card and successive photographs of that card.
-- Baseline security, private document storage, backups and minimum security and modification logging (see section 10).
+- Baseline security, private document storage and minimum security and modification logging (see section 10).
 - Only the main clinic's records are in scope. External hospitals are not included in the private patient database.
 
 ### Version 2 (future)
+
+- V2-04 covers database and private document backups, scheduling and tested restoration. V1 staff workflows use synthetic data until these safeguards and clinical approvals are in place.
 
 - Richer patient timeline, multi-location practice and authorized cross-location record linking.
 - Follow-up scheduling and configurable WhatsApp reminders one or two days before consultation. Reminder delivery depends on reliable scheduled consultation data; full appointment and slot management remains V3/4.
@@ -163,7 +165,7 @@ Public portfolio uses the official clinic brand and the two named doctors. Inclu
 
 - Server-side authorization, least privilege, secure session handling, input and upload validation, rate limiting and protected staff signup.
 - Encrypt in transit and at rest; store object keys rather than public document URLs; authorize every access and use short-lived signed URLs or secure streaming.
-- Backups and tested restoration; preserve originals and prevent destructive changes without authorized handling.
+- Preserve originals and prevent destructive changes without authorized handling.
 - Avoid patient data in application logs, development environments and unapproved AI tools. Use synthetic data for development and demos.
 - Keep baseline metadata for uploader, modifier, verifier, timestamps, patient association and staff approval/role/revocation actions. Log sensitive-record access and security-relevant changes using identifiers rather than medical contents before going live. Minimum security and modification logging is required in V1. Defer the full audit dashboard, advanced reporting and interactive change history to V2.
 - Confirm applicable privacy, consent, record retention and deletion requirements with the clinic before real patient data is processed anywhere.

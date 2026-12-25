@@ -1,4 +1,5 @@
 "use client";
+import {denied} from "../access-loss";
 import Link from "next/link";
 import Identity,{type Attachment} from "./identity";
 import CardReview from "./card-review";
@@ -16,9 +17,8 @@ type Detail=Receipt & Status & {attempts:number;enabled:boolean;limited:boolean;
 
 async function checked(path:string,options?:RequestInit){
   const response=await fetch(path,{cache:"no-store",...options});
-  if(response.status===401 || response.status===403){
-    document.querySelectorAll<HTMLElement>(".upload-screen").forEach(el=>el.hidden=true);
-    location.replace(response.status===401?"/staff/expired":"/staff/denied");
+  if(denied(response)){
+    throw Error("access");
   }
   if(!response.ok) throw Error(String(response.status));
   return response;
@@ -55,6 +55,7 @@ function Extracted({result}:{result:Result}){
 function Original({src,page}:{src:string;page:number}){
   const [url,setUrl]=useState<string>();
   const [zoom,setZoom]=useState(false);
+  const [missing,setMissing]=useState(false);
   const [attempt,reload]=useState(0);
   useEffect(()=>{
     const controller=new AbortController();
@@ -63,12 +64,12 @@ function Original({src,page}:{src:string;page:number}){
       if(controller.signal.aborted) return;
       objectUrl=URL.createObjectURL(blob);
       setUrl(objectUrl);
-    }).catch(()=>{if(!controller.signal.aborted)setUrl("");});
+    }).catch(e=>{if(!controller.signal.aborted){setMissing(e.message==="404");setUrl("");}});
     return ()=>{controller.abort();if(objectUrl) URL.revokeObjectURL(objectUrl);};
   },[src,attempt]);
   if(url===undefined) return <p role="status">Loading original…</p>;
-  if(!url) return <div role="alert"><p>Unable to load the original.</p>
-    <button onClick={()=>{setUrl(undefined);reload(attempt+1);}}>Reload original</button></div>;
+  if(!url) return <div role="alert"><p>{missing?"Record unavailable. Check your access or return to uploads.":"Unable to load the original. Check your connection."}</p>
+    <button onClick={()=>{setUrl(undefined);reload(attempt+1);}}>Retry</button><Link href="/staff/uploads">Back to uploads</Link></div>;
   return <div className="ocr-original">
     <div className="upload-row"><h2>Original</h2><button className="secondary" aria-pressed={zoom}
       onClick={()=>setZoom(!zoom)}>{zoom?"Fit page":"Zoom in"}</button></div>
@@ -104,7 +105,7 @@ export default function Review({id,allowed,edit,doctor,clinical}:{id:string;allo
       }catch(e){
         if(!controller.signal.aborted){
           setBusy(false);
-          setError(e instanceof Error && e.message==="404"?"Upload unavailable":"Unable to refresh status");
+          setError(e instanceof Error && e.message==="404"?"Record unavailable":"Unable to refresh status");
         }
       }
     }
@@ -156,7 +157,9 @@ export default function Review({id,allowed,edit,doctor,clinical}:{id:string;allo
         {reading && item.enabled?<><progress aria-label="Reading prescription"/><p>You can leave this screen. Processing will continue.</p></>:
           !result && <>
             {failed && <p>Your original is saved. You do not need to upload it again.</p>}
-            {!item.enabled?<p>Text extraction is switched off.</p>:item.limited?<p>Monthly page limit reached. Extraction can resume next month (UTC).</p>:
+            {!item.enabled?<p>Text extraction is switched off.</p>:item.limited?<div className="recovery-note"><h3>Text extraction paused</h3>
+                <p>Your original pages are saved. The clinic reached its monthly page limit. Try extraction again next month (UTC).</p>
+                <Link href={back} prefetch={false}>View uploads</Link></div>:
               item.attempts>=3?<p>Retry limit reached. Contact a doctor for review.</p>:
               allowed?<button disabled={busy} onClick={()=>retry(item.attempts)}>{busy?"Requesting extraction…":failed?"Retry extraction":"Start extraction"}</button>:
               <p>View only · Ask upload staff to start or retry extraction.</p>}

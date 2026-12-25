@@ -35,3 +35,18 @@
 .staff aside strong,.staff aside form {margin:0}
 .staff aside a {display:none}
 }
+.private-surface:not([hidden]) {display:contents}
+html[data-access-ended] .staff main,.private-surface[hidden],.private-surface[hidden] dialog {display:none!important}
+.staff:has(.private-surface[hidden])>header {display:flex}
+.staff:has(.private-surface[hidden])>main {display:grid;padding:24px}
+.staff .recovery {border-top:4px solid var(--green);margin:auto}
+.staff .recovery :is(button,.recovery-action) {background:var(--green);color:white;border-radius:12px;min-height:46px;padding:12px 18px;justify-content:center;margin-top:20px}
+.staff .recovery-note {margin:12px 0;padding:16px;border-radius:12px;background:#fff3d9;color:#643d10}
+.staff .recovery-note h3 {margin:0}
+.staff .recovery-note p {color:inherit}
+.staff .access-skeleton {height:70px;background:linear-gradient(100deg,#e2eee8,#f7faf9,#e2eee8);border-radius:12px;background-size:200% 100%}
+@media(prefers-reduced-motion:no-preference){
+  .access-skeleton {animation:checking 1.8s ease-in-out infinite alternate}
+  @keyframes checking {to{background-position:100% 0}}
+}
+@media(prefers-reduced-motion:reduce){.staff * {scroll-behavior:auto!important;animation:none!important;transition:none!important}}

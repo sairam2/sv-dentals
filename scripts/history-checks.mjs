@@ -81,7 +81,8 @@ export async function checkHistory({db,get,doctor,view,scan,admin,revoked}){
   const last=await read(root+"?cursor="+batch.next);
   assert.equal(new Set([...batch.items,...last.items].map(c=>c.cardId)).size,12);
   assert.equal(last.next,null);
-  assert.equal(last.items.find(c=>c.cardId===cardId).dates[0],"2/1/2027");
+  // The generated ID can sort on either page among cards with equal timestamps.
+  assert.equal([...batch.items,...last.items].find(c=>c.cardId===cardId).dates[0],"2/1/2027");
   const events=await db.collection("auditEvents").find({action:/^history\./}).toArray();
   assert.ok(events.some(e=>e.action==="history.transcription"));
   assert.doesNotMatch(JSON.stringify(events),/Synthetic|Observation|Example|sha256/);

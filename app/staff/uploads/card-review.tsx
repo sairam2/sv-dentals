@@ -1,4 +1,6 @@
 "use client";
+import {useDraftExit,useSave} from "../recovery";
+import {denied} from "../access-loss";
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import {uploadTime} from "./shared";
@@ -12,9 +14,8 @@ type Change=Record<string,unknown> & {action:string};
 
 async function request(url:string,options:RequestInit={}){
   const response=await fetch(url,{cache:"no-store",...options});
-  if(response.status===401||response.status===403){
-    document.querySelectorAll<HTMLElement>(".upload-screen").forEach(node=>node.hidden=true);
-    location.replace(response.status===401?"/staff/expired":"/staff/denied");
+  if(denied(response)){
+    throw Error("access");
   }
   if(!response.ok) throw Error(String(response.status));
   return response.json();
@@ -46,14 +47,9 @@ export default function CardReview({id,back,doctor,edit,attach,pages,Original,cl
     }).catch(()=>{if(!ctrl.signal.aborted){setBusy(false);setError("load");}});
     return ()=>ctrl.abort();
   },[base,generation]);
-  useEffect(()=>{
-    if(!dirty) return;
-    function warn(e:BeforeUnloadEvent){e.preventDefault();}
-    window.addEventListener("beforeunload",warn);
-    return ()=>window.removeEventListener("beforeunload",warn);
-  },[dirty]);
+  const saving=useSave(setError);
+  const {prompt,leave}=useDraftExit(dirty||saving.pending,busy||saving.busy);
   useEffect(()=>{panel.current?.focus();},[active,data?.cardId]);
-  function leave(){return !busy && (!dirty || window.confirm("Discard unsaved changes?"));}
   function refresh(){
     setBusy(true);setError("");setData(undefined);select(undefined);setDecisions({});setCompare(undefined);
     setPrevious(draft);change(undefined);reload(n=>n+1);
@@ -70,13 +66,17 @@ export default function CardReview({id,back,doctor,edit,attach,pages,Original,cl
     const {revision,associationVersion,cardRevision,cardId,patient}=data;
     const body=JSON.stringify({revision,associationVersion,cardRevision,cardId,patientId:patient.patientId,
       identityVersion:patient.identityVersion,confirmed:true,...payload});
-    void run(async()=>{
-      await request(base,{method:"POST",body,headers:{"Content-Type":"application/json"}});
+    async function saved(){
       select(undefined);setCompare(undefined);setDecisions({});change(undefined);setPrevious(undefined);
       notify(payload.action==="correct"?"Corrections saved.":payload.action==="attach"?"Card association saved.":
         payload.action==="reconcile"?"Consultation decisions saved.":"Review recorded.");
       setData(undefined);reload(n=>n+1);
-    });
+    }
+    saving.submit(async saveId=>{
+      await request(base,{method:"POST",body,headers:{"Content-Type":"application/json","X-Save-ID":saveId},
+        signal:AbortSignal.timeout(30000)});
+      await saved();
+    },saved);
   }
   function more(){
     if(!data?.next)return;
@@ -101,15 +101,14 @@ export default function CardReview({id,back,doctor,edit,attach,pages,Original,cl
     </div>;
   }
   const alert=error && <div className="card-alert" role="alert">
-    {error==="409"?"This record changed. Reload and compare before saving.":error==="422"?
+    {error==="404"?"Record unavailable. Return to the queue.":error==="409"?"This record changed. Reload and compare before saving.":(error==="422"||error==="400")?
       "Check all decisions and fields. Use a valid day, month and year or leave the date blank.":
       error==="load"?"Unable to load card details.":"Unable to confirm this request. Your draft is still here."}
-    {error!=="422" && <button disabled={busy} onClick={error==="409"||error==="load"?refresh:retry.current}>
+    {error!=="404" && error!=="422" && error!=="400" && <button disabled={busy} onClick={error==="409"||error==="load"?refresh:retry.current}>
       {error==="409"?"Reload and compare":"Retry"}</button>}
   </div>;
-  const nav=<div className="upload-row"><Link href={back} prefetch={false}
-    onNavigate={event=>{if(!leave())event.preventDefault();}}>← Return to queue</Link>
-    <button className="secondary" disabled={busy && !!data} onClick={()=>{if(!data||leave())close();}}>Back to upload</button></div>;
+  const nav=<div className="upload-row"><Link href={back} prefetch={false}>← Return to queue</Link>
+    <button className="secondary" disabled={busy && !!data} onClick={()=>data?leave(close):close()}>Back to upload</button></div>;
   if(!data) return <>{nav}{alert||<section role="status">Loading prescription card…</section>}</>;
   const {patient,cardId,links,sources,choices,visits}=data;
   const patientLabel=(patient.name||"Name not recorded")+" · "+patient.patientId;
@@ -133,9 +132,9 @@ export default function CardReview({id,back,doctor,edit,attach,pages,Original,cl
       <div className="upload-row"><h2>{patientLabel}</h2><strong>{cardId||"Card not selected"}</strong></div>
       <p>Patient identity · {statuses[patient.verificationStatus]||"Unverified"}</p>
       {cardId && <Link href={"/staff/patients/"+encodeURIComponent(patient.patientId)+"/cards/"+encodeURIComponent(cardId)}
-        prefetch={false} onNavigate={event=>{if(!leave())event.preventDefault();}}>View card history →</Link>}
+        prefetch={false}>View card history →</Link>}
       <div className="upload-row"><ol>{["Card","Entries","Review"].map(s=><li key={s} aria-current={stage===s?"step":undefined}>{s}</li>)}</ol>
-        {attach && <button className="secondary" onClick={()=>{if(leave())identity();}}>Review identity</button>}</div>
+        {attach && <button className="secondary" onClick={()=>leave(identity)}>Review identity</button>}</div>
       {message && <p role="status">{message}</p>}
     </section>
     <div className="ocr-tabs card-tabs">{["Original",...(compare?["Previous"]:[]),"Fields"].map(t=>
@@ -146,7 +145,7 @@ export default function CardReview({id,back,doctor,edit,attach,pages,Original,cl
         <button className="secondary" onClick={()=>{setCompare(undefined);setTab("Fields");}}>Close comparison</button></section>}
       <section className="card-panel id-panel">
         <h2 ref={panel} tabIndex={-1}>{heading}</h2>
-        <fieldset disabled={busy}>
+        <fieldset disabled={busy||saving.pending}>
         {!cardId && attach && <>
           <p>Check the original before choosing an existing physical card.</p>
           {!data.cards.length && <p>No previous cards for this patient.</p>}
@@ -199,13 +198,15 @@ export default function CardReview({id,back,doctor,edit,attach,pages,Original,cl
         {visit && <Consultation key={visit.consultationId+"-"+visit.revision} visit={visit} draft={draft} change={change}
           readHistory={cursor=>request(base+"?history="+visit.consultationId+(cursor==null?"":"&cursor="+cursor))}
           previous={previous} edit={edit} doctor={doctor} patient={patientLabel} save={save}
-          done={()=>{if(leave()){change(undefined);open("");setPrevious(undefined);setError("");notify("");}}}/>}
+          done={()=>leave(()=>{change(undefined);open("");setPrevious(undefined);setError("");notify("");})}/>}
         {pages[page-1]?.raw!==undefined && <details className="card-raw"><summary>Original transcription · Page {page}</summary>
           <pre>{pages[page-1].raw||"No text detected"}</pre></details>}
         </fieldset>
+        {saving.feedback}
         {busy && <p role="status">Saving or refreshing…</p>}
         {alert}
       </section>
     </div>
+    {prompt}
   </>;
 }
