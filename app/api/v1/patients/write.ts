@@ -35,7 +35,8 @@ async function findPatient(db:Db,tx:ClientSession,patientId:string,version:numbe
 async function save(db:Db,tx:ClientSession,actor:ObjectId,id:string,op:Operation,input:Document){
   const patients=db.collection("patients");
   const uploads=db.collection<{uploadId:string;storageStatus:string;patientId?:string;associationStatus:string;
-    cardId?:string;associationVersion?:number;updatedAt:Date;history:Document[]}>("uploadSnapshots");
+    cardId?:string;associationVersion?:number;updatedAt:Date;history:Document[];clinicalVersion?:number;
+    entryLinks?:Document[];pendingConsultations?:string[];unresolved?:boolean;reviewStatus?:string}>("uploadSnapshots");
   const options={session:tx};
   const at=new Date();
   const {action,identityVersion,associationVersion}=input;
@@ -43,12 +44,24 @@ async function save(db:Db,tx:ClientSession,actor:ObjectId,id:string,op:Operation
   if(op==="associate"){
     requireValue(/^UP-[A-F0-9]{16}$/.test(id) && Number.isSafeInteger(associationVersion));
     const upload=await uploads.findOne({uploadId:id,storageStatus:"uploaded"},{
-      ...options,projection:{patientId:1,associationVersion:1,cardId:1}
+      ...options,projection:{patientId:1,associationVersion:1,cardId:1,clinicalVersion:1,
+        entryLinks:1,pendingConsultations:1,unresolved:1,reviewStatus:1}
     });
     requireValue(upload,404);
-    requireValue(!upload.cardId && (upload.associationVersion??0)===associationVersion &&
+    requireValue((upload.associationVersion??0)===associationVersion &&
       (upload.patientId??null)===input.previousPatientId,409);
     requireValue(!upload.patientId || input.confirmMove===true);
+    if(upload.cardId){
+      // Require the exact attachment the operator saw. A stale pre-card form cannot detach it.
+      const previous=input.detach;
+      requireValue(upload.patientId && previous?.cardId===upload.cardId &&
+        previous.clinicalVersion===upload.clinicalVersion && Number.isSafeInteger(previous.cardRevision),409);
+      requireValue(previous.confirmed===true);
+      const card=await db.collection("prescriptionCards").updateOne({
+        cardId:upload.cardId,patientId:upload.patientId,revision:previous.cardRevision
+      },{$inc:{revision:1},$set:{updatedAt:at}},options);
+      requireValue(card.matchedCount===1,409);
+    }else requireValue(!input.detach,409);
     let patient:Document;
     if(action==="create"){
       const values=fields(input);
@@ -62,10 +75,21 @@ async function save(db:Db,tx:ClientSession,actor:ObjectId,id:string,op:Operation
       // Serialize with patient edits without changing identity or review metadata.
       await patients.updateOne({_id:patient._id},{$inc:{associationVersion:1}},options);
     }
-    const change={...meta,previousPatientId:upload.patientId??null,patientId:patient.patientId};
-    await uploads.updateOne({_id:upload._id},{$set:{patientId:patient.patientId,associationStatus:"linked",updatedAt:at},
-      $inc:{associationVersion:1},$push:{history:change}},options);
-    await db.collection("auditEvents").insertOne({...meta,uploads:[upload._id],patients:[patient._id]},options);
+    const change={...meta,previousPatientId:upload.patientId??null,patientId:patient.patientId,
+      ...(upload.cardId?{action:"identity.reassign",previousCardId:upload.cardId}:{} )};
+    if(upload.cardId){
+      // Preserve the former source mapping privately. Never transfer visits or approvals.
+      await db.collection("clinicalHistory").insertOne({...change,uploadId:id,cardId:upload.cardId,
+        revision:upload.clinicalVersion,associationVersion,links:upload.entryLinks??[],
+        reviewStatus:upload.reviewStatus,pendingConsultations:upload.pendingConsultations??[],
+        unresolved:upload.unresolved??false},options);
+    }
+    await uploads.updateOne({_id:upload._id},{
+      $set:{patientId:patient.patientId,associationStatus:"linked",updatedAt:at,
+        ...(upload.cardId?{reviewStatus:"pending"}:{})},
+      ...(upload.cardId?{$unset:{cardId:"",entryLinks:"",pendingConsultations:"",unresolved:""}}:{}),
+      $inc:{associationVersion:1,...(upload.cardId?{clinicalVersion:1}:{})},$push:{history:change}},options);
+    await db.collection("auditEvents").insertOne({...(upload.cardId?change:meta),uploads:[upload._id],patients:[patient._id]},options);
     return {patient:identity(patient),associationVersion:associationVersion+1};
   }
 

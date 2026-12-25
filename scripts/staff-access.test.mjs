@@ -1,6 +1,7 @@
 // Run after npm run build. Set F09_MONGOD to a local mongod executable.
 import test from "node:test";
 import {checkIdentity} from "./identity-checks.mjs";
+import {checkCards} from "./card-checks.mjs";
 import {fakeStorage,checkUploads} from "./upload-checks.mjs";
 import fixtures from "./fixtures/f11-patients.json" with {type:"json"};
 import { indexMissingPatients, patientPage, patientSearchIndex } from "../app/staff/patient-search.mjs";
@@ -272,6 +273,13 @@ test("doctor decisions, concurrency and session revocation",{skip:!process.env.F
     }
     await checkIdentity({db,origin,get,doctor:await login(first),view:await staff("view"),
       scan:await staff("scan"),admin:await staff("admin"),revoked:fresh});
+  });
+  await t.test("F15 card association, entry reconciliation and clinical verification",async()=>{
+    async function token(permission){
+      return login((await users.findOne({name:"f14"+permission}))._id);
+    }
+    await checkCards({db,origin,get,doctor:await login(first),view:await token("view"),
+      scan:await token("scan"),admin:await token("admin"),revoked:fresh});
   });
   await t.test("concurrent totals refreshes share one count across clients",async()=>{
     const peer=new MongoClient(uri);

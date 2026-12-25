@@ -25,10 +25,21 @@ async function connect() {
       {key:{storageStatus:1,associationStatus:1,...newest}},
       {key:{processingStatus:1,queuedAt:1}},
       {key:{processingStatus:1,leaseUntil:1}},
+      {key:{cardId:1,...newest}},
+      {key:{"entryLinks.consultationId":1}},
       {key:newest},
       {key:{associationStatus:1, ...newest}},
       {key:{reviewStatus:1, ...newest}},
       {key:{processingStatus:1, ...newest}},
+    ]);
+    await db.collection("clinicalHistory").createIndex({consultationId:1,revision:-1});
+    await db.collection("prescriptionCards").createIndexes([
+      {key:{cardId:1},unique:true},
+      {key:{patientId:1,_id:-1}}
+    ]);
+    await db.collection("consultations").createIndexes([
+      {key:{consultationId:1},unique:true},
+      {key:{cardId:1,_id:-1}}
     ]);
     await db.collection("patients").createIndexes([
       {key:{updatedAt:-1, _id:-1}},

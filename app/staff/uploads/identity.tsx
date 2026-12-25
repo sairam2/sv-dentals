@@ -5,7 +5,9 @@ import {useEffect,useRef,useState} from "react";
 type Values={name:string;phone:string;email:string};
 type Patient={patientId:string;identityVersion:number;verificationStatus:"verified"|"staff_reviewed"|"unverified"} &
   Record<keyof Values,string|null>;
+export type Attachment={cardId:string;cardRevision:number;clinicalVersion:number};
 type Props={id:string;current:string|null;version:number;doctor:boolean;back:string;close:()=>void;
+  attachment:Attachment|null;continueCard?:()=>void;
   machine?:Record<string,string|null>;original:React.ReactNode;page:number;count:number;select:(n:number)=>void};
 type Step="compare"|"choose"|"link"|"create"|"linked"|"edit"|"review"|"verify";
 const labels={name:"Patient name",phone:"Mobile number",email:"Email (optional)"};
@@ -42,7 +44,9 @@ async function matches(query:string,label:string,cursor?:string):Promise<Matches
   return {query,label,items:result.items,nextCursor:result.nextCursor};
 }
 
-export default function Identity({id,current,version,doctor,back,close,machine,original,page,count,select}:Props){
+export default function Identity({id,current,version,doctor,back,close,machine,original,page,count,select,attachment,continueCard}:Props){
+  const [card,setCard]=useState(attachment);
+  const [detach,setDetach]=useState(false);
   const upload="/api/v1/uploads/"+id;
   const source={name:machine?.name||"",phone:machine?.mobile||"",email:machine?.email||""};
   const [draft,setDraft]=useState(source);
@@ -81,7 +85,7 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
   },[dirty]);
   function leave(){return !busy && (!dirty || window.confirm("Discard unsaved identity changes?"));}
   function go(next:Step){
-    setStep(next);setError("");setMessage("");confirmMove(false);
+    setStep(next);setError("");setMessage("");confirmMove(false);setDetach(false);
   }
   async function run(task:()=>Promise<void>){
     if(busy) return;
@@ -103,22 +107,24 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
     const associate=step==="create"||step==="link";
     const path=associate?upload+"/association":root+"/"+linked?.patientId+(step==="edit"?"":"/identity-verification");
     const body={action:step,confirmed:true,...(associate?{previousPatientId:linked?.patientId??null,
-      associationVersion:revision,confirmMove:confirmed}:{identityVersion:linked?.identityVersion}),
+      associationVersion:revision,confirmMove:confirmed,
+      ...(card?{detach:{...card,confirmed:detach}}:{})}:{identityVersion:linked?.identityVersion}),
       ...(step==="link"?{patientId:choice?.patientId,identityVersion:choice?.identityVersion}:{}),
       ...(step==="create"||step==="edit"?draft:{})};
     void run(async()=>{
       const saved=await api(path,{method:step==="edit"?"PATCH":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       setLinked(saved.patient);
-      if(associate) setRevision(saved.associationVersion);
+      if(associate){setRevision(saved.associationVersion);setCard(null);}
       markDirty(false);go("linked");setDraft(source);
-      setMessage(associate?"Linked to "+(saved.patient.name||"patient")+" · "+saved.patient.patientId:"Identity updated");
+      setMessage(associate?"Linked to "+(saved.patient.name||"patient")+" · "+saved.patient.patientId+
+        (card?". Choose a prescription card for this patient and review the entries again.":""):"Identity updated");
     });
   }
   function refresh(){
     void run(async()=>{
       const latest=await api(upload+"/extraction");
       const patient=latest.patientId?await api(root+"/"+latest.patientId):undefined;
-      setRevision(latest.associationVersion);setLinked(patient);choose(undefined);
+      setRevision(latest.associationVersion);setLinked(patient);setCard(latest.attachment);choose(undefined);
       if(step==="edit" && patient && patient.patientId===linked?.patientId){
         go("edit");
         setMessage("Compare your edits with the updated patient above before saving.");
@@ -203,12 +209,17 @@ export default function Identity({id,current,version,doctor,back,close,machine,o
             <p>A separate unverified patient will be created with a new ID.</p>}
           {moving && <label className="id-note"><input type="checkbox" checked={confirmed} onChange={e=>confirmMove(e.target.checked)}/>
             Move only {id} from {linked?.patientId} to {step==="create"?"a new patient":choice?.patientId}. Keep histories separate.</label>}
-          <div className="upload-actions"><button disabled={moving&&!confirmed} onClick={save}>{step==="link"?"Link to "+choice?.patientId:"Confirm new patient"}</button>
+          {moving && card && <label className="id-note"><input type="checkbox" checked={detach} onChange={e=>setDetach(e.target.checked)}/>
+            Detach this upload from {card.cardId}. The card, consultations and prior reviews stay with {linked?.patientId}.
+            This upload will need a new card choice and clinical review.</label>}
+          <div className="upload-actions"><button disabled={moving && (!confirmed || (!!card && !detach))} onClick={save}>{step==="link"?"Link to "+choice?.patientId:"Confirm new patient"}</button>
             <button className="secondary" onClick={()=>go("choose")}>Choose another patient</button>
             <button className="secondary" onClick={()=>{if(leave())close();}}>Decide later</button></div>
         </>}
         {linked && step==="linked" && <>
           <Link href={"/staff/patients/"+linked.patientId} prefetch={false}>View patient details →</Link>
+          {continueCard && <div className="upload-actions"><button onClick={continueCard}>Continue to prescription card</button></div>}
+          {card && <p>Attached to {card.cardId}. Correcting the patient link will detach only this upload.</p>}
           <div className="upload-actions"><button onClick={()=>go("compare")}>Correct link</button>
             <button className="secondary" onClick={()=>{
               setDraft({name:linked.name||"",phone:linked.phone||"",email:linked.email||""});go("edit");

@@ -1,3 +1,22 @@
+# Combined F14 and F15 handoff
+
+Both features await independent code review and browser QA. Review F14 commit `bc21247` and the F15 commit together. Run the F13 manual follow-up and F14 checks below, then continue from a linked, completed synthetic upload. No live provider calls are required for the automated suite.
+
+## F15 prescription cards, corrections and review
+
+1. At 390 px and 1440 px, open Uploads → Review extracted text → Review identity → Continue to prescription card. Verify an unlinked upload directs you to identity review. Check keyboard access, mobile Original and Fields tabs, page selection, zoom, stale sessions, and cancel with unsaved edits.
+2. Choose a new card, checking the patient and reference first. No card is preselected. Confirm the saved card remains available when you return later. Create another card for the same patient and check they stay separate.
+3. Use a second upload showing an earlier visit plus new writing. Compare previous and current originals. Attach to the existing card and explicitly link the earlier visit by reference. Add a separate visit on the same day, leave another entry unresolved and later resolve it. Check that unknown dates stay unknown and that existing corrections survive linking.
+
+   **P1 reassignment regression** — After verifying a shared consultation, open Review identity → Correct link on one attached upload. Select a different synthetic patient. Check both confirmations are required and cancel once. Confirm the move. The upload should return to Pending review with its original and OCR intact. Choose a card under the corrected patient. Verify the former card, other snapshots and consultations remain with the prior patient. Check the reassignment event, actor, time and previous mapping in the isolated database. Test stale confirmation and View only denial.
+4. View only can read saved fields. Scan can attach a card but cannot reconcile, change or review clinical fields. Admin-level edit and Doctor can reconcile, correct and mark staff-reviewed. Only Doctor can verify. Check raw transcription stays restricted to Admin-level edit and Doctor. Check the original photo and machine transcription remain unchanged.
+5. Save corrections separately from staff review. Mark a dose Unreadable and leave another optional field blank. Verify only readable fields as Doctor. Confirm actual reviewer, IST time, unresolved fields and review history. A consultation with no readable values cannot be verified.
+6. Change a verified consultation shared between two uploads. Check Needs re-review, historical reviewer, Pending review on both uploads, and unchanged sibling consultations and identity verification. Edit only the identity and check clinical verification is preserved. Confirm repeated saves and simultaneous sessions cannot duplicate visits. Test a stale edit with Reload and compare and a lost response with Retry.
+
+## Code review scope
+
+Check the MongoDB transaction boundaries, role and origin checks, patient and card ownership, concurrent changes, duplicate submissions, read projections and the separation of clinical and identity histories. Include the upload-scoped card endpoint, dashboard invalidation and indexed lookups. F16 will provide the broader patient history view.
+
 # F14 patient matching and identity resolution
 
 Use synthetic fixtures and an isolated MongoDB replica set or Atlas development database. Patient creation and linking require transactions. The automated harness starts its own temporary single-node replica set. The F14 workflow opens from Uploads → View status or Review extracted text → Review identity. Complete the two F13 checks below in the same browser session.
@@ -20,7 +39,7 @@ For the recovery regression, use simulated storage and Vision. Seed two unclaime
 Use synthetic data only. F07 Stage B is still required before any real prescription. For a local run use the staff setup below and [private R2 setup](cloudflare-r2.md).
 
 - Live extraction defaults off. Use `npm run dev` and open /staff/uploads. A new confirmed upload should show Original saved and Waiting to process. Its private original should open without Vision.
-- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect ten passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
+- For automated coverage run `npm run build`, set `F09_MONGOD` to the absolute path of a local mongod executable and run `node --test scripts/staff-access.test.mjs`. Expect eleven passes and no skips. The production HTTP harness uses temporary MongoDB, simulated storage and a simulated Vision response. It also exercises concurrency, partial recovery, raw-text restrictions and the usage cap.
 - Only for a separately authorized live synthetic test, configure Google Application Default Credentials on the server and set `OCR_ENABLED=true` and `OCR_MONTHLY_PAGE_LIMIT=1` in .env.local before restarting. Use a fresh, isolated database with no outstanding jobs. Use scripts/fixtures/vision-synthetic-card.png. Restore disabled mode and restart afterwards. Each attempted page can incur charges. The server counts reservations by UTC month per database, including provider errors. It accepts lower integer limits up to 500. Other databases, standalone smoke scripts and direct Google calls are outside this counter.
 
 ## Manual checks

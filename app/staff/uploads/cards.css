@@ -1,0 +1,28 @@
+.card-header ol {display:flex;gap:6px;padding:0;list-style:none}
+.dashboard .card-header li {padding:8px 12px;border:0;border-radius:20px;background:#eff4f2}
+.dashboard .card-header li[aria-current] {background:var(--green);color:white}
+.card-work .current-paper {position:sticky;top:10px}
+.card-work:has(.past-paper) .current-paper {position:static}
+.card-work:has(.past-paper) .card-panel {grid-column:1/-1}
+.card-page .ocr-original {position:static}
+.card-work .id-card button {margin-top:10px}
+.card-panel select {display:block;width:100%;max-width:100%;font:inherit;margin-top:8px;min-height:46px;padding:8px;border-radius:10px;background:#fff;border:1px solid #a8beb3}
+.card-raw pre {white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#edf3ef}
+.card-alert {padding:14px;background:#fff1e5;color:#852c14;border-radius:12px;margin:12px 0}
+.card-alert button {margin:10px 0}
+.card-work .card-panel h2 {outline-offset:4px;scroll-margin-top:16px}
+.card-panel .clinical-field {display:grid;gap:8px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+.card-panel .clinical-field label+label {display:flex;align-items:center;min-height:46px;font-size:.84rem}
+.card-panel .clinical-field p {grid-column:1/-1}
+.staff .card-panel input:disabled {background:#f1f3ee}
+.card-page .upload-actions {text-align:center}
+@media(max-width:1040px){
+  .card-work .current-paper {position:static}
+  .card-work:not(.Original) .current-paper,.card-work:not(.Previous) .past-paper,.card-work:not(.Fields) .card-panel {display:none}
+  .staff .card-work section,.staff .card-header {padding:14px}
+  .staff .card-page button,.staff .card-tabs button {padding:8px}
+  .card-tabs {grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+  .card-page .upload-actions {font-size:.85rem;gap:6px}
+  .card-panel .clinical-field {display:block}
+  .card-panel .clinical-field label+label {margin-top:0}
+}

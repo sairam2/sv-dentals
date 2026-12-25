@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import Identity from "./identity";
+import Identity,{type Attachment} from "./identity";
+import CardReview from "./card-review";
 import {useSearchParams} from "next/navigation";
 import {useEffect,useState} from "react";
 import {Badges,type Status} from "./badges";
@@ -11,7 +12,7 @@ type Result={raw?:string;structured:{
   patient:Record<string,string|null>;uncertain:string[];blank:boolean;letterhead:string[];
   entries:(Fields & {medicines:Fields[]})[];
 }};
-type Detail=Receipt & Status & {attempts:number;enabled:boolean;limited:boolean;results?:Result[];patientId:string|null;associationVersion:number};
+type Detail=Receipt & Status & {attempts:number;enabled:boolean;limited:boolean;results?:Result[];patientId:string|null;associationVersion:number;cardId:string|null;attachment:Attachment|null};
 
 async function checked(path:string,options?:RequestInit){
   const response=await fetch(path,{cache:"no-store",...options});
@@ -31,7 +32,8 @@ function Values({fields,keys}:{fields:Fields;keys:string[]}){
 function Extracted({result}:{result:Result}){
   const {structured:s,raw}=result;
   return <div className="ocr-fields">
-    <h2>Machine-read text · Check against original</h2>
+    <h2>Original machine-read text · Check against original</h2>
+    <p>Saved consultation corrections appear on the prescription card.</p>
     {s.blank && <p role="status">Unreadable page. No text was detected.</p>}
     <h3>Patient details</h3>
     <Values fields={{...s.patient,uncertain:s.uncertain}} keys={["name","mobile","email"]}/>
@@ -77,7 +79,8 @@ function Original({src,page}:{src:string;page:number}){
   </div>;
 }
 
-export default function Review({id,allowed,edit,doctor}:{id:string;allowed:boolean;edit:boolean;doctor:boolean}){
+export default function Review({id,allowed,edit,doctor,clinical}:{id:string;allowed:boolean;edit:boolean;doctor:boolean;clinical:boolean}){
+  const [cards,showCards]=useState(false);
   const [matching,match]=useState(false);
   const base="/api/v1/uploads/"+id;
   const filter=useSearchParams().get("filter");
@@ -124,7 +127,13 @@ export default function Review({id,allowed,edit,doctor}:{id:string;allowed:boole
   const failed=item?.processingStatus==="failed";
   const reading=item?.processingStatus==="processing";
   const result=item?.results?.[page-1];
+  function leaveCards(identity=false){
+    showCards(false);match(identity);setItem(undefined);reload(version+1);
+  }
+  if(cards && item?.results) return <CardReview id={id} back={back} doctor={doctor} edit={clinical} attach={edit}
+    pages={item.results} Original={Original} close={()=>leaveCards()} identity={()=>leaveCards(true)}/>;
   if(matching && edit && item) return <Identity id={id} back={back} doctor={doctor}
+    attachment={item.attachment} continueCard={result?()=>showCards(true):undefined}
     current={item.patientId} version={item.associationVersion} machine={result?.structured.patient}
     count={item.pageCount} page={page} select={select}
     original={<Original key={page} page={page} src={base+"/original?page="+page}/>}
@@ -138,7 +147,12 @@ export default function Review({id,allowed,edit,doctor}:{id:string;allowed:boole
         <p>{pageLabel(item.pageCount)} · {item.uploadedBy} · {uploadTime(item.createdAt)}</p>
         <Badges row={item}/>
         {item.patientId && <p>Linked to <Link prefetch={false} href={"/staff/patients/"+item.patientId}>{item.patientId}</Link></p>}
-        {edit && <button onClick={()=>match(true)}>Review identity</button>}
+        <div className="upload-actions">
+          {edit && <button className="secondary" onClick={()=>match(true)}>Review identity</button>}
+          {result && item.patientId && (edit || item.cardId) && <button onClick={()=>showCards(true)}>
+            {item.cardId?"View prescription card · "+item.cardId:"Choose prescription card"}</button>}
+        </div>
+        {result && !item.patientId && edit && <p>Review identity and link a patient before choosing a prescription card.</p>}
         {reading && item.enabled?<><progress aria-label="Reading prescription"/><p>You can leave this screen. Processing will continue.</p></>:
           !result && <>
             {failed && <p>Your original is saved. You do not need to upload it again.</p>}

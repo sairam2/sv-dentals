@@ -52,7 +52,7 @@ export async function extraction(request:Request,{params}:Context,original=false
     if(!original) await expireJobs(db,id);
     const item=await db.collection("uploadSnapshots").findOne({uploadId:id,storageStatus:"uploaded"},
       {projection:original?{pages:1,bucket:1}:{createdAt:1,uploadedBy:1,pageCount:1,attempts:1,
-        processingStatus:1,associationStatus:1,reviewStatus:1,queuedAt:1,patientId:1,associationVersion:1,
+        processingStatus:1,associationStatus:1,reviewStatus:1,queuedAt:1,patientId:1,associationVersion:1,cardId:1,clinicalVersion:1,
         ...(!write?{"results.structured":1,...(raw?{"results.raw":1}:{})}:{})}});
     if(!item) return reply(404);
     const actor=new ObjectId(user.id);
@@ -79,10 +79,13 @@ export async function extraction(request:Request,{params}:Context,original=false
     if(item.queuedAt) schedule(db,id);
     const {createdAt,uploadedBy,pageCount,processingStatus,associationStatus,reviewStatus,attempts=0}=item;
     const completed=processingStatus==="completed";
+    const card=item.cardId && can(user,"editIdentity")?await db.collection("prescriptionCards").findOne(
+      {cardId:item.cardId,patientId:item.patientId},{projection:{revision:1}}):null;
     if(completed) await db.collection("auditEvents").insertOne({...audit,action:raw?"ocr.raw.read":"ocr.preview.read"});
     return reply(200,{createdAt,uploadedBy,pageCount,processingStatus,associationStatus,reviewStatus,
       attempts,enabled:!!limit,limited:!!limit && !completed && !await remaining(db,limit),
-      patientId:item.patientId??null,associationVersion:item.associationVersion??0,
+      patientId:item.patientId??null,associationVersion:item.associationVersion??0,cardId:item.cardId??null,
+      attachment:card?{cardId:item.cardId,cardRevision:card.revision,clinicalVersion:item.clinicalVersion}:null,
       results:completed?item.results:undefined});
   }catch{return reply(503);}
 }

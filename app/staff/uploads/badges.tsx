@@ -7,5 +7,6 @@ export function Badges({row}:{row:Status}){
     {row.associationStatus==="needs_identification" && <span className="identify">Needs identification</span>}
     {row.associationStatus==="linked" && <span>Patient linked</span>}
     {row.reviewStatus==="pending" && <span className="review">Pending review</span>}
+    {row.reviewStatus==="verified" && <span className="verified">Readable fields verified</span>}
   </div>;
 }

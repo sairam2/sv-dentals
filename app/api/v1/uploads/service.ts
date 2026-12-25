@@ -19,10 +19,9 @@ type Draft={
 const fields={uploadId:1,createdAt:1,pageCount:1,uploadedBy:1,storageStatus:1,processingStatus:1,associationStatus:1,reviewStatus:1};
 const reply=(status:number,body:unknown=null)=>Response.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 const validId=/^UP-[A-F0-9]{16}$/;
-const maxJsonBytes=4096;
 
 // Enforce the limit on bytes delivered by the stream, including chunked requests.
-export async function readManifest(request:Request){
+export async function readManifest(request:Request,maxJsonBytes=4096){
   if(request.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json" ||
     !request.body) return {status:400} as const;
   const reader=request.body.getReader();
